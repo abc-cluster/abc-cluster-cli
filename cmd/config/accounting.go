@@ -24,12 +24,19 @@ Acceptable keys:
   cost.cpu_hour                     ZAR per CPU·hour (≥ 0)
   cost.gpu_hour                     ZAR per GPU·hour (≥ 0)
   cost.memory_gb_hour               ZAR per GB·hour memory (≥ 0)
-  cost.storage_gb_month             reserved (Phase 2; accepted by set, unused by reports)
-  cost.egress_gb                    reserved (Phase 2)
+  cost.storage_persistent_gb_month  ZAR per GB·month of files kept (≥ 0)
+  cost.storage_scratch_gb_hour      ZAR per GB·hour of scratch space (≥ 0)
+  cost.network_site_gb              ZAR per GB moved inside the site (≥ 0)
+  cost.network_link_gb              ZAR per GB over the institution's link (≥ 0)
+  cost.network_cloud_out_gb         ZAR per GB a cloud charges for data leaving it (≥ 0)
+
+The network rates have no built-in value. Until you set one, reports say
+"not set". Set it to 0 if your institution pays a flat fee.
 
 Examples:
   abc config accounting show
   abc config accounting set cost.cpu_hour=0.45 currency=ZAR
+  abc config accounting set cost.network_link_gb=0      # flat fee
   abc config accounting unset cost.gpu_hour`,
 	}
 	cmd.AddCommand(newAccountingShowCmd())
@@ -82,7 +89,9 @@ func runAccountingShow(cmd *cobra.Command, _ []string) error {
 	printRateF(out, "cost.memory_gb_hour", card.Cost.MemoryGbHour)
 	printRateF(out, "cost.storage_scratch_gb_hour", card.Cost.StorageScratchGbHour)
 	printRateF(out, "cost.storage_persistent_gb_month", card.Cost.StoragePersistentGbMonth)
-	printRateF(out, "cost.storage_egress_gb", card.Cost.StorageEgressGb)
+	printNetworkRate(out, "cost.network_site_gb", card.Cost.NetworkSiteGb)
+	printNetworkRate(out, "cost.network_link_gb", card.Cost.NetworkLinkGb)
+	printNetworkRate(out, "cost.network_cloud_out_gb", card.Cost.NetworkCloudOutGb)
 	return nil
 }
 

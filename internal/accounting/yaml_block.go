@@ -3,6 +3,7 @@ package accounting
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	cfgpkg "github.com/abc-cluster/abc-cluster-cli/internal/config"
 	"gopkg.in/yaml.v3"
@@ -16,7 +17,7 @@ import (
 //	currency
 //	cost.cpu_hour, cost.gpu_hour, cost.memory_gb_hour
 //	cost.storage_scratch_gb_hour, cost.storage_persistent_gb_month,
-//	cost.storage_egress_gb
+//	cost.network_site_gb, cost.network_link_gb, cost.network_cloud_out_gb
 //
 // The emissions block recognises grid_factor_gco2_per_kwh, cpu_w, gpu_w,
 // memory_gb_w, pue, storage_scratch_w_per_tb, storage_persistent_w_per_tb,
@@ -55,7 +56,10 @@ func readContextBlocks(data []byte, contextName string) (map[string]string, map[
 				{"memory_gb_hour", KeyCostMemoryGbHour},
 				{"storage_scratch_gb_hour", KeyCostStorageScratchGbHour},
 				{"storage_persistent_gb_month", KeyCostStoragePersistentGbMonth},
-				{"storage_egress_gb", KeyCostStorageEgressGb},
+				{"storage_egress_gb", KeyCostNetworkLinkGb}, // old name; the new one below wins
+				{"network_site_gb", KeyCostNetworkSiteGb},
+				{"network_link_gb", KeyCostNetworkLinkGb},
+				{"network_cloud_out_gb", KeyCostNetworkCloudOutGb},
 				{"postdoc_per_hour", KeyCostPostdocPerHour},
 			} {
 				if v := mapKey(cost, k.yamlKey); v != nil && v.Kind == yaml.ScalarNode {
@@ -160,9 +164,9 @@ func applyAccountingEdits(block *yaml.Node, setKV map[string]string, unsetKeys [
 		case KeyCostStoragePersistentGbMonth:
 			cost := ensureMap(block, "cost")
 			setScalar(cost, "storage_persistent_gb_month", v)
-		case KeyCostStorageEgressGb:
+		case KeyCostNetworkSiteGb, KeyCostNetworkLinkGb, KeyCostNetworkCloudOutGb:
 			cost := ensureMap(block, "cost")
-			setScalar(cost, "storage_egress_gb", v)
+			setScalar(cost, strings.TrimPrefix(k, "cost."), v)
 		case KeyCostPostdocPerHour:
 			cost := ensureMap(block, "cost")
 			setScalar(cost, "postdoc_per_hour", v)
@@ -193,9 +197,12 @@ func applyAccountingEdits(block *yaml.Node, setKV map[string]string, unsetKeys [
 			if cost := mapKey(block, "cost"); cost != nil {
 				deleteKey(cost, "storage_persistent_gb_month")
 			}
-		case KeyCostStorageEgressGb:
+		case KeyCostNetworkSiteGb, KeyCostNetworkLinkGb, KeyCostNetworkCloudOutGb:
 			if cost := mapKey(block, "cost"); cost != nil {
-				deleteKey(cost, "storage_egress_gb")
+				deleteKey(cost, strings.TrimPrefix(k, "cost."))
+				if k == KeyCostNetworkLinkGb {
+					deleteKey(cost, "storage_egress_gb")
+				}
 			}
 		case KeyCostPostdocPerHour:
 			if cost := mapKey(block, "cost"); cost != nil {

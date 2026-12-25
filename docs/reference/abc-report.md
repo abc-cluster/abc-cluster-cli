@@ -113,6 +113,7 @@ folded in from former top-level verbs on 2026-06-05:
 | `abc report emissions` | `abc emissions` | CO₂e report (Cloud Carbon Footprint v3 coefficients) |
 | `abc report water` | `abc water` | freshwater report (Green Grid Program-WUE formula) |
 | `abc report runs` | — | per-run cost + emissions ledger |
+| `abc report storage` | — | what stored files cost each month |
 | `abc report compliance` | — | compliance status from the ABC API |
 
 All share the same Layer-0/1/2 rate-card resolver, so energy/cost/CO₂e/water
@@ -217,6 +218,34 @@ vertical block surfacing `run_id`, `nomad_job_id`, `namespace`,
 (for pipelines) `workdir_root` — useful for tracing a row to its Nomad
 job (`abc job show <nomad_job_id>`).
 
+## `abc report storage` — what files cost to keep
+
+```
+abc report storage                        # your own area
+abc report storage s3://su-mbhg-hostgen/  # a group's whole bucket
+```
+
+Reads the size of every file under the address and prices it with
+`cost.storage_persistent_gb_month`: by kind (`workdir`, `results`, `cache`), by
+user, and the largest folders (`--top`, default 10). `--json` lists every folder.
+Sizes are decimal (1 GB = 10⁹ bytes). Older versions of files and unfinished
+uploads are not counted.
+
+It also prices downloading everything once, from three network rates that have no
+built-in value:
+
+| Rate | For |
+|---|---|
+| `cost.network_site_gb` | traffic inside the site; no report uses it yet |
+| `cost.network_link_gb` | traffic over the institution's link |
+| `cost.network_cloud_out_gb` | what a cloud charges for data leaving it; added to the link rate |
+
+A rate nobody has set is reported as "not set". If you pay a flat fee, say so:
+
+```
+abc config accounting set cost.network_link_gb=0
+```
+
 ## JSON schema
 
 ```json
@@ -274,7 +303,7 @@ lists feature flags advertised through the capability layer.
 
 ## No network guarantee
 
-`abc report` declares `Required{ AllOf: [{Service: "local-state"}] }` — the
+`abc report` itself (not `runs` and `storage`, which ask the cluster) declares `Required{ AllOf: [{Service: "local-state"}] }` — the
 local-state pseudo-service derived from the migration framework. The command
 makes zero outbound HTTP calls in any code path. A test in
 `cmd/report/report_test.go` swaps `http.DefaultTransport` for a tripwire and

@@ -672,6 +672,7 @@ abc pipeline run <name-or-url> [flags]
 | `--wait`              | Block until the head job completes                                  |         |
 | `--logs`              | Stream head job logs after submit                                   |         |
 | `--dry-run`           | Print generated HCL without submitting                              |         |
+| `--estimate`          | Show what earlier runs of this pipeline cost, without submitting    |         |
 
 > **`--nf-plugin-version` was removed** — pin the plugin with `--plugin nf-nomad@<v>` instead (plugins otherwise default to the newest published release via the bare id). The legacy `--nf-version`, `--datacenter`, `--work-dir`, `--cpu`, and `--memory` flags still work but are now hidden from `--help`; prefer node-pool placement (`--head-pool` / `--worker-pool`) and auto-derived work dirs. Run `abc pipeline run --help` for the full current flag set.
 

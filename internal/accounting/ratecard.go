@@ -55,6 +55,9 @@ type RateValue struct {
 	Citation  string
 }
 
+// IsSet reports whether anybody gave this rate a value, zero included.
+func (r RateValue) IsSet() bool { return r.Source != "" }
+
 // RateString carries a string-valued rate (currently just currency) with
 // provenance, mirroring RateValue's shape.
 type RateString struct {
@@ -78,15 +81,26 @@ type CostRates struct {
 	// persistent) when project_storage_snapshots rows exist.
 	StorageScratchGbHour     RateValue
 	StoragePersistentGbMonth RateValue
-	// StorageEgressGb is non-zero only when an external cross-boundary
-	// transfer happens (cloud bridge); on-prem reports leave it at zero.
-	StorageEgressGb RateValue
+	// Network, per GB moved: inside the site, over the institution's link, and
+	// out of a cloud. They have no built-in value, because a university may pay
+	// nothing per GB or a great deal: zero is a price somebody chose, unset is
+	// not (see IsSet).
+	NetworkSiteGb     RateValue
+	NetworkLinkGb     RateValue
+	NetworkCloudOutGb RateValue
 	// PostdocPerHour is the hourly compensation rate used by `abc report`
 	// to translate `hours_saved` into a currency amount. Layer-0 default
 	// is the HSRC 2025 South African postdoctoral guidance figure.
 	// Surfaced through the same resolver chain as the other cost rates so
 	// the report verb's footer matches `abc accounting`'s shape.
 	PostdocPerHour RateValue
+}
+
+// DownloadPerGb is the price of taking one GB off the cluster: the link, plus
+// what a cloud charges to let it out if the cluster is in one. ok is false when
+// the link has no rate, so that the caller does not show a free download.
+func (c CostRates) DownloadPerGb() (rate float64, ok bool) {
+	return c.NetworkLinkGb.Value + c.NetworkCloudOutGb.Value, c.NetworkLinkGb.IsSet()
 }
 
 // EmissionsRates is the emissions section of a RateCard.

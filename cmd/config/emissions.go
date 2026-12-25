@@ -203,5 +203,14 @@ func printRateF(w io.Writer, key string, rv acct.RateValue) {
 	printRate(w, key, val, string(rv.Source), rv.Citation, rv.UpdatedAt.IsZero(), mtime)
 }
 
+// printNetworkRate says "not set" for a rate nobody chose, which is not zero.
+func printNetworkRate(w io.Writer, key string, rv acct.RateValue) {
+	if !rv.IsSet() {
+		printRate(w, key, "not set", "", "no price yet; 0 is allowed", true, "")
+		return
+	}
+	printRateF(w, key, rv)
+}
+
 // keep time imported.
 var _ = time.Time{}

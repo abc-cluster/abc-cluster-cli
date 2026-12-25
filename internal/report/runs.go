@@ -233,6 +233,12 @@ func runsWhere(q RunsQuery) (string, []any) {
 	return "WHERE " + strings.Join(clauses, " AND "), args
 }
 
+// RunCost is the same sum for hours that are not in a row yet.
+func RunCost(card acct.RateCard, cpuHours, memGBHours float64) float64 {
+	cost, _ := deriveCostEmissions(RunRow{CPUHours: cpuHours, MemGBHours: memGBHours}, card)
+	return cost
+}
+
 // deriveCostEmissions reproduces the same arithmetic the headline
 // `abc report` uses (CPU·hr × rate + MEM·GB·hr × rate, scaled by PUE
 // for emissions). Same rate card resolved through the same
