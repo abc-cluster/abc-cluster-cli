@@ -16,6 +16,10 @@ not individually documented — see `git tag` for the full history.
   A `storage_egress_gb` already in a config file is read as the link rate.
 - `abc data du` without an address reads the user's area in their group's bucket.
   For most members it asked for a bucket called `default`.
+- `abc data download` and `abc data fetch` store files in the group's bucket too,
+  instead of one called `default`. A context without a group gets a clear error.
+- `abc secrets` keeps secrets in the group's namespace, where jobs look for them.
+  Many contexts stored them under `default`; read those with `--namespace default`.
 
 ## v0.1.85 — 2026-12-25
 - `abc report runs` now counts a pipeline's worker tasks, not only its head job,

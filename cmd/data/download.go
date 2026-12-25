@@ -378,7 +378,7 @@ type storageDestInfo struct {
 	endpoint   string
 	accessKey  string
 	secretKey  string
-	bucketPath string // e.g. s3://downloads/su-mbhg-hostgen/researcher/
+	bucketPath string // e.g. s3://su-mbhg-hostgen/downloads/researcher/
 }
 
 // resolveStorageDestInfo reads the active context to determine where --destination storage
@@ -386,9 +386,9 @@ type storageDestInfo struct {
 // user's Nomad namespace and whoami identity.
 //
 // storagePath overrides the bucket path:
-//   - empty → auto-derive s3://downloads/<namespace>/<user>/
+//   - empty → auto-derive s3://<group>/downloads/<user>/
 //   - starts with "s3://" → used verbatim (trailing slash appended if absent)
-//   - otherwise → appended to the auto-derived base, e.g. "run1/" → s3://downloads/<ns>/<user>/run1/
+//   - otherwise → appended to the auto-derived base, e.g. "run1/" → s3://<group>/downloads/<user>/run1/
 func resolveStorageDestInfo(storagePath string) (*storageDestInfo, error) {
 	cfg, err := config.Load()
 	if err != nil {
@@ -436,18 +436,15 @@ func resolveStorageDestInfoFor(ctx config.Context, storagePath string) (*storage
 	switch {
 	case strings.HasPrefix(sp, "s3://") || strings.HasPrefix(sp, "S3://"):
 		bucketPath = strings.TrimRight(sp, "/") + "/"
-	case sp != "":
-		ns := ctx.AbcNodesNomadNamespaceOrDefault()
-		user := storageUserSlug(ctx)
-		base := "s3://" + ns + "/downloads/" + user + "/"
-		bucketPath = base + strings.TrimLeft(sp, "/")
-		if !strings.HasSuffix(bucketPath, "/") {
-			bucketPath += "/"
-		}
 	default:
-		ns := ctx.AbcNodesNomadNamespaceOrDefault()
-		user := storageUserSlug(ctx)
-		bucketPath = "s3://" + ns + "/downloads/" + user + "/"
+		bucket, err := groupBucket(ctx)
+		if err != nil {
+			return nil, err
+		}
+		bucketPath = "s3://" + bucket + "/downloads/" + storageUserSlug(ctx) + "/"
+		if sub := strings.Trim(sp, "/"); sub != "" {
+			bucketPath += sub + "/"
+		}
 	}
 
 	return &storageDestInfo{

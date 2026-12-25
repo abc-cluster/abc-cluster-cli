@@ -10,14 +10,24 @@ import (
 	"github.com/abc-cluster/abc-cluster-cli/internal/config"
 )
 
-// UserPrefix is the active user's own area in cluster storage: the one pipeline
-// runs use by default. An admin context belongs to no group and has none.
-func UserPrefix(ctx config.Context) (string, error) {
+// groupBucket is the bucket of the active user's group, which has the name of
+// the group's namespace. An admin context belongs to no group and has none.
+func groupBucket(ctx config.Context) (string, error) {
 	group := ctx.NomadNamespace()
 	if group == "" || group == "default" {
 		return "", fmt.Errorf("this context belongs to no group, so it has no storage area of its own\n  Give an address: s3://<bucket>/")
 	}
-	return "s3://" + group + "/user/" + storageUserSlug(ctx) + "/", nil
+	return group, nil
+}
+
+// UserPrefix is the active user's own area in cluster storage: the one pipeline
+// runs use by default.
+func UserPrefix(ctx config.Context) (string, error) {
+	bucket, err := groupBucket(ctx)
+	if err != nil {
+		return "", err
+	}
+	return "s3://" + bucket + "/user/" + storageUserSlug(ctx) + "/", nil
 }
 
 // WalkObjects calls fn for every object under an s3:// address. The key is

@@ -38,11 +38,16 @@ func nomadClientForSecrets(cmd *cobra.Command, cfg *config.Config) *utils.NomadC
 	return utils.NewNomadClient(addr, token, region)
 }
 
+// nomadSecretsNamespace is where secrets are kept. It must resolve like the
+// namespace of a job, or jobs look for a secret where it was not stored.
 func nomadSecretsNamespace(cmd *cobra.Command, cfg *config.Config) string {
 	if ns := flagStringOrEmpty(cmd, "namespace"); ns != "" {
 		return ns
 	}
-	return cfg.ActiveCtx().AbcNodesNomadNamespaceOrDefault()
+	if ns := cfg.ActiveCtx().NomadNamespace(); ns != "" {
+		return ns
+	}
+	return "default"
 }
 
 func runNomadSet(cmd *cobra.Command, cfg *config.Config, name, value string) error {
