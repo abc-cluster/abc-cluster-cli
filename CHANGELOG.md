@@ -10,6 +10,8 @@ not individually documented — see `git tag` for the full history.
   the first run was lost without an error, and the two shared a work dir. The
   tag now ends in six more random digits (`abhi-1798197536482913`). Runs with
   the old, shorter tag can still be stopped, inspected and resumed.
+- `abc pipeline stop` works for users with a dash in their name (`solar-civet`);
+  it answered `could not read a run tag`.
 
 ## v0.1.83 — 2026-11-06
 - `abc job run`: new `--secret=ENV=<name>` and `--secret-file=[<file>=]<name>`
