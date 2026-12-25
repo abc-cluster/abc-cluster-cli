@@ -62,6 +62,7 @@ mapping table and JSON schema.`,
 	// it's a --cloud write surface (spend caps), not a read-only report, so it
 	// does not belong under `report`. See brainstorm 2026-06-05-command-surface-review.
 	cmd.AddCommand(newRunsCmd())
+	cmd.AddCommand(newStorageCmd())
 	cmd.AddCommand(newComplianceCmd())
 	cmd.AddCommand(emissionscmd.NewCmd())
 	cmd.AddCommand(watercmd.NewCmd())

@@ -26,7 +26,6 @@ const (
 	// Storage cost rates (see brainstorms/emissions-accounting/2026-05-07-storage-accounting.md).
 	ZADefaultCostStorageScratchGbHour     = 0.0001 // ZAR per GB·hour, NVMe scratch (capex amortised + power)
 	ZADefaultCostStoragePersistentGbMonth = 0.10   // ZAR per GB·month, RustFS HDD JBOD with 3+1 EC
-	ZADefaultCostStorageEgressGb          = 0.0    // ZAR per GB egress; non-zero only with cloud bridge
 
 	// Postdoc compensation — used by `abc report` to translate hours_saved
 	// into a ZAR amount. Layer-0 default is the HSRC 2025 SA postdoctoral
@@ -146,11 +145,6 @@ func postdocCostCitation() string {
 	return "HSRC 2025 SA postdoctoral compensation guidance" + dateSuffixSemicolon()
 }
 
-// storageEgressCitation marks egress as a cross-boundary trigger.
-func storageEgressCitation() string {
-	return "0 on-prem (Tailscale); set non-zero only when crossing an external boundary"
-}
-
 // storageScratchEmissionsCitation cites the NVMe wattage envelope.
 func storageScratchEmissionsCitation() string {
 	return "Samsung PM9A3 typical-active envelope amortised over capacity (controller + PCIe share included)" + dateSuffixSemicolon()
@@ -213,10 +207,6 @@ func ZADefaults() RateCard {
 			StoragePersistentGbMonth: RateValue{
 				Value: ZADefaultCostStoragePersistentGbMonth, Source: SourceBuiltIn, UpdatedAt: now,
 				Citation: storagePersistentCostCitation(),
-			},
-			StorageEgressGb: RateValue{
-				Value: ZADefaultCostStorageEgressGb, Source: SourceBuiltIn, UpdatedAt: now,
-				Citation: storageEgressCitation(),
 			},
 			PostdocPerHour: RateValue{
 				Value: ZADefaultCostPostdocPerHour, Source: SourceBuiltIn, UpdatedAt: now,

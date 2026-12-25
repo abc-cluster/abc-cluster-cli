@@ -18,7 +18,9 @@ const (
 	KeyCostMemoryGbHour               = "cost.memory_gb_hour"
 	KeyCostStorageScratchGbHour       = "cost.storage_scratch_gb_hour"
 	KeyCostStoragePersistentGbMonth   = "cost.storage_persistent_gb_month"
-	KeyCostStorageEgressGb            = "cost.storage_egress_gb"
+	KeyCostNetworkSiteGb              = "cost.network_site_gb"
+	KeyCostNetworkLinkGb              = "cost.network_link_gb"
+	KeyCostNetworkCloudOutGb          = "cost.network_cloud_out_gb"
 	KeyCostPostdocPerHour             = "cost.postdoc_per_hour"
 )
 
@@ -41,7 +43,8 @@ const (
 // AccountingKeys lists supported accounting keys (set/show/unset).
 var AccountingKeys = []string{
 	KeyCurrency, KeyCostCpuHour, KeyCostGpuHour, KeyCostMemoryGbHour,
-	KeyCostStorageScratchGbHour, KeyCostStoragePersistentGbMonth, KeyCostStorageEgressGb,
+	KeyCostStorageScratchGbHour, KeyCostStoragePersistentGbMonth,
+	KeyCostNetworkSiteGb, KeyCostNetworkLinkGb, KeyCostNetworkCloudOutGb,
 	KeyCostPostdocPerHour,
 }
 
@@ -66,7 +69,8 @@ func ValidateAccountingValue(key, raw string) (string, float64, error) {
 		}
 		return raw, 0, nil
 	case KeyCostCpuHour, KeyCostGpuHour, KeyCostMemoryGbHour,
-		KeyCostStorageScratchGbHour, KeyCostStoragePersistentGbMonth, KeyCostStorageEgressGb,
+		KeyCostStorageScratchGbHour, KeyCostStoragePersistentGbMonth,
+	KeyCostNetworkSiteGb, KeyCostNetworkLinkGb, KeyCostNetworkCloudOutGb,
 		KeyCostPostdocPerHour:
 		v, err := strconv.ParseFloat(raw, 64)
 		if err != nil {
@@ -172,8 +176,12 @@ func Resolve(z RateCard, layer1 LayeredOverrides, layer2 FlagOverrides) (RateCar
 				card.Cost.StorageScratchGbHour = RateValue{Value: fv, Source: src, UpdatedAt: ts}
 			case KeyCostStoragePersistentGbMonth:
 				card.Cost.StoragePersistentGbMonth = RateValue{Value: fv, Source: src, UpdatedAt: ts}
-			case KeyCostStorageEgressGb:
-				card.Cost.StorageEgressGb = RateValue{Value: fv, Source: src, UpdatedAt: ts}
+			case KeyCostNetworkSiteGb:
+				card.Cost.NetworkSiteGb = RateValue{Value: fv, Source: src, UpdatedAt: ts}
+			case KeyCostNetworkLinkGb:
+				card.Cost.NetworkLinkGb = RateValue{Value: fv, Source: src, UpdatedAt: ts}
+			case KeyCostNetworkCloudOutGb:
+				card.Cost.NetworkCloudOutGb = RateValue{Value: fv, Source: src, UpdatedAt: ts}
 			case KeyCostPostdocPerHour:
 				card.Cost.PostdocPerHour = RateValue{Value: fv, Source: src, UpdatedAt: ts}
 			}

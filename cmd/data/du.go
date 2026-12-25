@@ -44,9 +44,11 @@ Examples:
 
 			// Default to the active user's prefix when no arg given.
 			if len(args) == 0 {
-				ns := ctx.AbcNodesNomadNamespaceOrDefault()
-				user := storageUserSlug(ctx)
-				args = []string{"s3://" + ns + "/user/" + user + "/"}
+				own, err := UserPrefix(ctx)
+				if err != nil {
+					return err
+				}
+				args = []string{own}
 			}
 			bucket, prefix := parseBucketPath(args[0])
 

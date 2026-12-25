@@ -54,7 +54,7 @@ Examples:
 
 	// Backend selection and cluster-side connection flags (used by nomad + vault backends).
 	cmd.PersistentFlags().String("backend", "local", "Secret backend: local | nomad | vault")
-	cmd.PersistentFlags().String("namespace", "", "Nomad namespace (default: active context abc_nodes.nomad_namespace or 'default')")
+	cmd.PersistentFlags().String("namespace", "", "Nomad namespace (default: the active context's group, or 'default')")
 	cmd.PersistentFlags().String("nomad-addr", "", "Nomad API address (overrides config)")
 	cmd.PersistentFlags().String("nomad-token", "", "Nomad ACL token (overrides config)")
 	cmd.PersistentFlags().String("region", "", "Nomad region")

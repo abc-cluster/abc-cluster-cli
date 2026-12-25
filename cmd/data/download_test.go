@@ -36,7 +36,40 @@ func executeDataCmd(t *testing.T, cmd *cobra.Command, args ...string) (string, e
 	return buf.String(), err
 }
 
+// useGroupConfig makes the active context one that belongs to a group, so that
+// the tests do not depend on the config of whoever runs them.
+func useGroupConfig(t *testing.T) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("ABC_CLI_CONTEXT", "")
+	t.Setenv("ABC_CLI_CONFIG_FILE", "")
+	if err := os.MkdirAll(filepath.Join(home, ".abc"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	const cfg = `version: "1"
+active_context: member
+contexts:
+  member:
+    endpoint: https://nomad.example.test
+    auth:
+      whoami: solar-civet
+    admin:
+      services:
+        nomad:
+          namespace: su-test-group
+        minio:
+          endpoint: https://minio.example.test
+          access_key: k
+          secret_key: s
+`
+	if err := os.WriteFile(filepath.Join(home, ".abc", "config.yaml"), []byte(cfg), 0600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestDataDownload_Submission(t *testing.T) {
+	useGroupConfig(t)
 	serverURL := "https://api.example.com"
 	accessToken := "token"
 	workspace := "ws-1"
@@ -61,12 +94,16 @@ func TestDataDownload_Submission(t *testing.T) {
 	if input, ok := runner.lastReq.Params["input"]; !ok || input != "SRR000000" {
 		t.Fatalf("unexpected input param %#v", runner.lastReq.Params)
 	}
+	if got := runner.lastReq.Params["outdir"]; got != "s3://su-test-group/downloads/solar-civet/" {
+		t.Fatalf("outdir = %v, want the group's bucket", got)
+	}
 	if !strings.Contains(out, "Download pipeline submitted successfully") {
 		t.Fatalf("expected success output, got: %s", out)
 	}
 }
 
 func TestDataDownload_ParamsFileLoad(t *testing.T) {
+	useGroupConfig(t)
 	serverURL := "https://api.example.com"
 	accessToken := "token"
 	workspace := "ws-1"

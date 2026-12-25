@@ -116,12 +116,13 @@ func rateCardToJSON(card acct.RateCard) JSONRateCard {
 	rs := func(v acct.RateString) JSONRateValue {
 		return JSONRateValue{Value: v.Value, Source: string(v.Source), Citation: v.Citation}
 	}
-	return JSONRateCard{
+	out := JSONRateCard{
 		"currency":                          rs(card.Currency),
 		"cost.cpu_hour":                     rv(card.Cost.CpuHour),
 		"cost.gpu_hour":                     rv(card.Cost.GpuHour),
 		"cost.memory_gb_hour":               rv(card.Cost.MemoryGbHour),
 		"cost.storage_scratch_gb_hour":      rv(card.Cost.StorageScratchGbHour),
+		"cost.storage_persistent_gb_month":  rv(card.Cost.StoragePersistentGbMonth),
 		"cost.postdoc_per_hour":             rv(card.Cost.PostdocPerHour),
 		"emissions.grid_factor_gco2_per_kwh": rv(card.Emissions.GridFactorGco2PerKwh),
 		"emissions.cpu_w":                   rv(card.Emissions.CpuW),
@@ -130,4 +131,15 @@ func rateCardToJSON(card acct.RateCard) JSONRateCard {
 		"emissions.pue":                     rv(card.Emissions.Pue),
 		"emissions.storage_scratch_w_per_tb": rv(card.Emissions.StorageScratchWPerTb),
 	}
+	// Left out when nobody set them: a zero here is a price somebody chose.
+	for key, rate := range map[string]acct.RateValue{
+		"cost.network_site_gb":      card.Cost.NetworkSiteGb,
+		"cost.network_link_gb":      card.Cost.NetworkLinkGb,
+		"cost.network_cloud_out_gb": card.Cost.NetworkCloudOutGb,
+	} {
+		if rate.IsSet() {
+			out[key] = rv(rate)
+		}
+	}
+	return out
 }

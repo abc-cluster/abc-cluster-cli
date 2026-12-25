@@ -211,6 +211,7 @@ EXAMPLES
 	cmd.Flags().Bool("wait", false, "Block until the head job completes")
 	cmd.Flags().Bool("logs", false, "Stream head job logs after submit")
 	cmd.Flags().Bool("dry-run", false, "Print generated HCL without submitting")
+	cmd.Flags().Bool("estimate", false, "Show what earlier runs of this pipeline cost, without submitting")
 	cmd.Flags().Duration("timeout", watchTimeout, "Max time to wait for head job completion when using --wait (0 = no limit)")
 
 	advhelp.Register(cmd, []string{
@@ -447,6 +448,10 @@ func runPipeline(cmd *cobra.Command, args []string) error {
 	}
 
 	spec := mergeSpec(base, override)
+
+	if est, _ := cmd.Flags().GetBool("estimate"); est {
+		return runEstimate(cmd, spec.Repository)
+	}
 
 	// Mint the run tag BEFORE spec.defaults() so the bucket-layout
 	// derivation below can use it. Spec defaults() sets spec.WorkDir to

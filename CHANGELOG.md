@@ -4,6 +4,23 @@ All notable changes to `abc-cluster-cli` are documented here. Format loosely fol
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions before v0.1.40 are
 not individually documented — see `git tag` for the full history.
 
+## Unreleased
+- `abc report storage [s3-uri]`: what the files in cluster storage cost each
+  month, by kind (work dirs, results, cache), by user, and the largest folders.
+- `abc pipeline run <pipeline> --estimate`: what up to five earlier runs of the
+  pipeline cost, without submitting anything. Only completed runs with every
+  task counted are used.
+- Three network rates replace `cost.storage_egress_gb`: `cost.network_site_gb`,
+  `cost.network_link_gb` and `cost.network_cloud_out_gb`. They have no built-in
+  value, so reports say "not set" until you choose one, and 0 is a valid choice.
+  A `storage_egress_gb` already in a config file is read as the link rate.
+- `abc data du` without an address reads the user's area in their group's bucket.
+  For most members it asked for a bucket called `default`.
+- `abc data download` and `abc data fetch` store files in the group's bucket too,
+  instead of one called `default`. A context without a group gets a clear error.
+- `abc secrets` keeps secrets in the group's namespace, where jobs look for them.
+  Many contexts stored them under `default`; read those with `--namespace default`.
+
 ## v0.1.85 — 2026-12-25
 - `abc report runs` now counts a pipeline's worker tasks, not only its head job,
   and shows a cost for it. The head turns on Nextflow's trace (a pipeline's own

@@ -67,6 +67,7 @@ abc pipeline run <pipeline> [flags]
 | `--logs` | `false` | Stream head job logs after submit |
 | `--timeout DURATION` | `2h` | Max wait time when using `--wait` |
 | `--dry-run` | `false` | Print generated HCL without submitting |
+| `--estimate` | `false` | Show what up to five earlier runs of this pipeline cost, without submitting |
 | `--dev-plugins` | `false` | Load the nf-abc-cluster-dev plugin bundle into the head container |
 
 ---
