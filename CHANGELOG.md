@@ -4,6 +4,28 @@ All notable changes to `abc-cluster-cli` are documented here. Format loosely fol
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions before v0.1.40 are
 not individually documented — see `git tag` for the full history.
 
+## Unreleased
+- `abc report runs` now counts a pipeline's worker tasks, not only its head job,
+  and shows a cost for it. The head turns on Nextflow's trace (a pipeline's own
+  `trace` settings win) and copies it into the work dir; the report adds up what
+  the tasks reserved and used. The new TASKS column shows how many were counted.
+  Needs an S3 work dir, and applies to runs submitted from this version on.
+- `abc accounting` says when a total is too low because pipelines in it count
+  their head job only.
+- A pipeline head's CPU request is converted with the clock speed of the node it
+  ran on. It was taken as 1000 MHz per core, 3.5 times too many on a 3500 MHz node.
+- Runs whose job Nomad no longer has are closed as `unknown` instead of being
+  asked about on every report. Reports only ask the cluster a run belongs to.
+- `abc pipeline run --wait` records the job ID before it waits, so an interrupted
+  wait no longer leaves a run that can never be completed. It also no longer stops
+  with `unknown task name "nf-task"` when the head has not started yet.
+- The background watcher no longer closes the shared database handle before it
+  writes a run's result; the write failed while the log reported success.
+- The first run of this version upgrades `~/.abc/db/local.db`; older `abc`
+  versions then refuse to open it.
+- The `cmd/job` and `cmd/module` tests no longer write to the developer's own
+  `~/.abc/db/local.db`.
+
 ## v0.1.83 — 2026-11-06
 - `abc job run`: new `--secret=ENV=<name>` and `--secret-file=[<file>=]<name>`
   (flags and `#ABC` directives) read `abc secrets` into a batch job at alloc

@@ -82,8 +82,11 @@ abc report runs --full
 `abc report` reads `~/.abc/db/local.db` only — no network calls — and prints a
 year-to-date personal summary: investigations explored, runs (succeeded vs.
 retried), compute consumed, and the period's **spend + emissions** estimate.
-`abc report runs` lists each run individually; job costs are exact, pipeline
-costs are pending the per-task cache aggregator (the rows are marked). See
+`abc report runs` lists each run individually. For a pipeline with its work dir
+on object storage it counts the worker tasks from the run's Nextflow trace: the
+TASKS column shows how many were counted, `≥` marks a run counted in part, and
+`—` a run that could not be counted. `--full` adds reserved against used CPU and
+memory. See
 [Reference → report](./reference/abc-report) for the full metric mapping,
 the `--show-rate-card` provenance view, and the JSON schema.
 

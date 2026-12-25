@@ -1,9 +1,8 @@
 // render_runs.go — text renderer for `abc report runs`.
 //
-// Jobs-first table with cost + CO₂e columns. Pipeline rows render "—"
-// in cost / CO₂e cells because the head-orchestrator-only resource
-// numbers we have today would mislead by 10-100× if multiplied through
-// the rate card. The footnote explains the pending state honestly.
+// Jobs-first table with cost + CO₂e columns. TASKS says how much of a
+// pipeline was counted. Rows whose usage is not known render "—" in the
+// cost / CO₂e cells, and rows counted in part render "≥"; footnotes say why.
 
 package report
 
@@ -92,24 +91,26 @@ func RenderRunsText(w io.Writer, rows []RunRow, opts RunsTextOptions) error {
 
 	// Column headers — chose fixed widths for the numerics so columns
 	// line up across rows of widely varying magnitude.
-	fmt.Fprintf(w, "%-16s  %-8s  %-*s  %7s  %9s  %10s  %s\n",
+	fmt.Fprintf(w, "%-16s  %-8s  %-*s  %9s  %7s  %9s  %10s  %s\n",
 		"TIME (UTC)", "VERB", workloadW, "WORKLOAD",
-		"CPU·hr", "COST("+currSym+")", "CO₂e (kg)", "STATUS")
+		"TASKS", "CPU·hr", "COST("+currSym+")", "CO₂e (kg)", "STATUS")
 
-	pipelinePendingShown := false
 	for _, r := range rows {
 		costCell := fmt.Sprintf("%.2f", r.CostZAR)
 		emCell := fmt.Sprintf("%.2f", r.EmissionsKgCO2e)
+		if r.Workers.Partial() {
+			costCell, emCell = "≥"+costCell, "≥"+emCell
+		}
 		if r.CostPending {
 			costCell = "—"
 			emCell = "—"
-			pipelinePendingShown = true
 		}
 
-		fmt.Fprintf(w, "%-16s  %-8s  %-*s  %7.2f  %9s  %10s  %s\n",
+		fmt.Fprintf(w, "%-16s  %-8s  %-*s  %9s  %7.2f  %9s  %10s  %s\n",
 			r.SubmittedAt.Format("2006-01-02 15:04"),
 			r.Verb,
 			workloadW, truncate(r.WorkloadRef, workloadW),
+			tasksCell(r),
 			r.CPUHours,
 			costCell, emCell,
 			compactStatus(r.Status),
@@ -117,14 +118,7 @@ func RenderRunsText(w io.Writer, rows []RunRow, opts RunsTextOptions) error {
 	}
 
 	fmt.Fprintln(w)
-	if pipelinePendingShown {
-		fmt.Fprintln(w, "(—) Pipeline cost/emissions are pending: the head-orchestrator's")
-		fmt.Fprintln(w, "    resources alone undercount the real pipeline by 10-100×, so the")
-		fmt.Fprintln(w, "    numbers are intentionally blank until the per-task cache aggregator")
-		fmt.Fprintln(w, "    ships (Khan v1). Job rows are computed directly from Nomad alloc")
-		fmt.Fprintln(w, "    resources and are honest.")
-		fmt.Fprintln(w)
-	}
+	writeRunNotes(w, rows)
 
 	if opts.Total > len(rows) {
 		fmt.Fprintf(w, "Showing %d of %d runs. Use --since / --until / --limit / --verb to filter.\n",
@@ -135,6 +129,38 @@ func RenderRunsText(w io.Writer, rows []RunRow, opts RunsTextOptions) error {
 	return nil
 }
 
+// tasksCell shows how many of a pipeline's worker tasks were counted. Jobs have
+// no worker tasks, so theirs is blank.
+func tasksCell(r RunRow) string {
+	switch {
+	case r.Workers != nil:
+		return fmt.Sprintf("%d/%d", r.Workers.TasksCounted, r.Workers.TasksTotal)
+	case r.Verb == "pipeline":
+		return "—"
+	}
+	return ""
+}
+
+// writeRunNotes explains the "—" and "≥" marks that rows actually carry.
+func writeRunNotes(w io.Writer, rows []RunRow) {
+	var pending, partial bool
+	for _, r := range rows {
+		pending = pending || r.CostPending
+		partial = partial || (!r.CostPending && r.Workers.Partial())
+	}
+	if pending {
+		fmt.Fprintln(w, "(—) Not counted. The run is still going, its work dir is not on object storage,")
+		fmt.Fprintln(w, "    it was started by an older abc, or its job is gone from Nomad. The head job")
+		fmt.Fprintln(w, "    alone is a small part of a pipeline, so its cost is not shown as the total.")
+		fmt.Fprintln(w)
+	}
+	if partial {
+		fmt.Fprintln(w, "(≥) Some tasks have no recorded cores, memory or run time, so the real figure is")
+		fmt.Fprintln(w, "    higher. TASKS shows how many were counted.")
+		fmt.Fprintln(w)
+	}
+}
+
 // renderRunsTextFull emits one vertical block per row with every
 // forensic field laid out as `Label  Value`. Field order is fixed so
 // `grep` over the output finds what you'd expect ("Nomad job" always
@@ -142,7 +168,6 @@ func RenderRunsText(w io.Writer, rows []RunRow, opts RunsTextOptions) error {
 // the absence is visible (forensics: knowing a row HAS no investigation
 // is just as informative as knowing what investigation it has).
 func renderRunsTextFull(w io.Writer, rows []RunRow, currSym string, opts RunsTextOptions) error {
-	pipelinePendingShown := false
 	for i, r := range rows {
 		if i > 0 {
 			fmt.Fprintln(w)
@@ -169,10 +194,22 @@ func renderRunsTextFull(w io.Writer, rows []RunRow, currSym string, opts RunsTex
 		printField(w, "CPU·hr", fmt.Sprintf("%.4f", r.CPUHours))
 		printField(w, "Mem·GB·hr", fmt.Sprintf("%.4f", r.MemGBHours))
 		printField(w, "Walltime", formatSeconds(r.WalltimeSec))
+		if u := r.Workers; u != nil {
+			tasks := fmt.Sprintf("%d of %d tasks counted", u.TasksCounted, u.TasksTotal)
+			if u.TasksCached > 0 {
+				tasks += fmt.Sprintf(", %d more reused from an earlier run", u.TasksCached)
+			}
+			printField(w, "Workers", tasks)
+			used := fmt.Sprintf("%.2f reserved, %.2f used", u.CPUHours, u.CPUHoursUsed)
+			if u.TasksMeasured < u.TasksTotal {
+				used += fmt.Sprintf(" (use known for %d of %d tasks)", u.TasksMeasured, u.TasksTotal)
+			}
+			printField(w, "  CPU·hr", used)
+			printField(w, "  Mem·GB·hr", fmt.Sprintf("%.2f reserved, at most %.2f used", u.MemGBHours, u.MemGBHoursPeak))
+		}
 		if r.CostPending {
-			printField(w, "Cost", "—  (pipeline cost pending; see footnote)")
-			printField(w, "CO₂e (kg)", "—  (pipeline cost pending; see footnote)")
-			pipelinePendingShown = true
+			printField(w, "Cost", "—  (not counted; see the note below)")
+			printField(w, "CO₂e (kg)", "—  (not counted; see the note below)")
 		} else {
 			printField(w, "Cost", fmt.Sprintf("%s %.4f", currSym, r.CostZAR))
 			printField(w, "CO₂e (kg)", fmt.Sprintf("%.4f", r.EmissionsKgCO2e))
@@ -206,14 +243,7 @@ func renderRunsTextFull(w io.Writer, rows []RunRow, currSym string, opts RunsTex
 	}
 
 	fmt.Fprintln(w)
-	if pipelinePendingShown {
-		fmt.Fprintln(w, "(—) Pipeline cost/emissions are pending: the head-orchestrator's")
-		fmt.Fprintln(w, "    resources alone undercount the real pipeline by 10-100×, so the")
-		fmt.Fprintln(w, "    numbers are intentionally blank until the per-task cache aggregator")
-		fmt.Fprintln(w, "    ships (Khan v1). Job rows are computed directly from Nomad alloc")
-		fmt.Fprintln(w, "    resources and are honest.")
-		fmt.Fprintln(w)
-	}
+	writeRunNotes(w, rows)
 	if opts.Total > len(rows) {
 		fmt.Fprintf(w, "Showing %d of %d runs. Use --since / --until / --limit / --verb to filter.\n",
 			len(rows), opts.Total)

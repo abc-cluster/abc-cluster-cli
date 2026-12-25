@@ -419,7 +419,7 @@ func drillTasks(cmd *cobra.Command, runPrefix, ns string, nc *utils.NomadClient,
 	tail, _ := cmd.Flags().GetInt("tail")
 
 	wd, wdErr := resolveWorkdirRoot(cmd, runPrefix, ns, nc)
-	s3, s3Err := newS5(cmd)
+	s3, s3Err := newS5(cmd.Context())
 
 	for _, r := range matched {
 		if commandOnly {
@@ -506,7 +506,7 @@ func pullAll(cmd *cobra.Command, runPrefix, ns string, nc *utils.NomadClient, re
 	if err != nil {
 		return fmt.Errorf("resolve workdir root: %w (pass --workdir s3://…)", err)
 	}
-	s3, err := newS5(cmd)
+	s3, err := newS5(cmd.Context())
 	if err != nil {
 		return err
 	}
@@ -616,12 +616,12 @@ type s5 struct {
 	env      []string
 }
 
-func newS5(cmd *cobra.Command) (*s5, error) {
+func newS5(ctx context.Context) (*s5, error) {
 	c, err := abccfg.Load()
 	if err != nil {
 		return nil, fmt.Errorf("load config: %w", err)
 	}
-	ep, ak, sk := resolvePipelineS3Creds(cmd.Context(), c.ActiveCtx())
+	ep, ak, sk := resolvePipelineS3Creds(ctx, c.ActiveCtx())
 	if ep == "" || ak == "" || sk == "" {
 		return nil, fmt.Errorf("no S3 endpoint/credentials in active context")
 	}
@@ -740,9 +740,9 @@ func printLogFields(cmd *cobra.Command) error {
 		fmt.Fprintf(out, "  %s\n", f)
 	}
 	fmt.Fprintln(out, "\nFilterable fields: process, status, hash, job_id")
-	fmt.Fprintln(out, "\nNot in Tier-1 (need the pipeline's own trace{} config; abc does not enable it):")
+	fmt.Fprintln(out, "\nNot shown here (recorded in the run's Nextflow trace; totals per run are in `abc report runs --full`):")
 	for _, f := range []string{"realtime", "%cpu", "%mem", "peak_rss", "peak_vmem", "rchar", "wchar"} {
-		fmt.Fprintf(out, "  %s   (enable trace{} in your pipeline config)\n", f)
+		fmt.Fprintf(out, "  %s\n", f)
 	}
 	return nil
 }
