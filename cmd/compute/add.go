@@ -108,7 +108,7 @@ Examples:
 	registerComputeSSHTransportFlags(cmd)
 
 	// ── Nomad — node role ─────────────────────────────────────────────────────
-	// NOTE: Intentionally disabled for now; abc node add is client-only.
+	// NOTE: Intentionally disabled for now; abc infra compute add is client-only.
 	// cmd.Flags().Bool("server", false, "Also enable Nomad server mode (advanced)")
 
 	// ── Nomad — cluster join ──────────────────────────────────────────────────
@@ -691,7 +691,7 @@ func runInstall(ctx context.Context, cmd *cobra.Command, ex Executor, w io.Write
 		fmt.Fprintf(w, "\n  Creating Tailscale auth key via API...\n")
 		description := tsKeyDescription
 		if description == "" {
-			description = fmt.Sprintf("abc node add bootstrap (%s)", time.Now().UTC().Format(time.RFC3339))
+			description = fmt.Sprintf("abc infra compute add bootstrap (%s)", time.Now().UTC().Format(time.RFC3339))
 		}
 		tsAuthKey, err = CreateTailscaleAuthKey(ctx, TailscaleAuthKeyCreateRequest{
 			APIKey:        apiKey,
@@ -872,7 +872,7 @@ func runInstall(ctx context.Context, cmd *cobra.Command, ex Executor, w io.Write
 		fmt.Fprintf(w, "  Try: abc infra compute list --sudo --nomad-addr=http://127.0.0.1:4646\n")
 		return nil
 	}
-	fmt.Fprintf(w, "\n  Done. Run 'abc node list --sudo' to see the new node.\n")
+	fmt.Fprintf(w, "\n  Done. Run 'abc infra compute list' to see the new node.\n")
 	return nil
 }
 
@@ -1107,10 +1107,10 @@ func persistNomadContext(advertiseAddr, token string, httpPort int) error {
 	}
 	ctxName := strings.TrimSpace(cfg.ActiveContext)
 	if ctxName == "" {
-		return fmt.Errorf("no active_context set; run: abc context use <name>")
+		return fmt.Errorf("no active_context set; run: abc auth context use <name>")
 	}
 	if !cfg.HasDefinedContext(ctxName) {
-		return fmt.Errorf("no saved context %q (set active_context or run abc context use)", ctxName)
+		return fmt.Errorf("no saved context %q (set active_context or run abc auth context use)", ctxName)
 	}
 	canon := cfg.ResolveContextName(ctxName)
 	ctx := cfg.Contexts[canon]

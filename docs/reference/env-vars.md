@@ -71,7 +71,7 @@ Local CLI state: config file location, output format, telemetry, modes.
 | `ABC_CLI_CONFIG_FILE` | override ~/.abc/config.yaml location | — | — | — | — |
 | `ABC_CLI_CACHE_DIR` | override ~/.abc/cache/ location | — | — | — | — |
 | `ABC_CLI_OUTPUT_FORMAT` | default output format: table \| json \| yaml | `--output` | `output_format` | — | `table` |
-| `ABC_CLI_SUDO` | operator passthrough mode: =1 unlocks abc sudo <vendor> commands | — | — | — | — |
+| `ABC_CLI_SUDO` | =1 acts at cluster-admin scope, same as --sudo | — | — | — | — |
 | `ABC_CLI_CLOUD_MODE` | =1 unlocks abc-cloud control-plane commands (operator only) | — | — | — | — |
 | `ABC_CLI_EXP_MODE` | =1 enables experimental CLI commands | — | — | — | — |
 | `ABC_CLI_NO_TELEMETRY` | =1 disables CLI-side telemetry (controller telemetry is separate) | — | — | — | — |
@@ -104,10 +104,14 @@ Component overrides for capability cache, upload, crypt, node bootstrap.
 
 | Name | Purpose | Flag | Context key | Vendor fallback | Default |
 |---|---|---|---|---|---|
+| `JUPYTERHUB_API_TOKEN` 🔒 | JupyterHub user token for the spawned singleuser server; injected by SystemdSpawner. `abc workbench token` uses this to call the hub user-tokens API. | — | — | — | — |
+| `JUPYTERHUB_API_URL` | JupyterHub REST API base URL (e.g. http://127.0.0.1:15001/hub/api); injected by SystemdSpawner inside the slot. | — | — | — | — |
+| `JUPYTERHUB_USER` | JupyterHub username for the active singleuser server (e.g. slot-calm_dassie); injected by SystemdSpawner. Used to compose connect URLs. | — | — | — | — |
 | `ABC_CAPABILITY_TTL` | capability cache TTL (e.g. 24h) | — | — | — | — |
 | `ABC_CAPABILITY_HARD_EXPIRY` | capability hard-expiry window beyond TTL (e.g. 72h) | — | — | — | — |
 | `ABC_UPLOAD_ENDPOINT` | tusd upload endpoint override | — | `upload_endpoint` | — | — |
 | `ABC_UPLOAD_TOKEN` 🔒 | tusd upload token override | — | `upload_token` | — | — |
+| `ABC_TRANSFER_ENDPOINT` | transfer.sh endpoint override for `abc data drop` | — | — | — | — |
 | `ABC_CRYPT_PASSWORD` 🔒 | rclone-crypt password (also keys abc secrets) | — | — | — | — |
 | `ABC_CRYPT_SALT` 🔒 | rclone-crypt salt | — | — | — | — |
 | `ABC_NODE_PASSWORD` 🔒 | abc-node bootstrap password | — | — | — | — |
@@ -120,15 +124,17 @@ Paths to subprocess binaries the CLI shells out to. Operator territory.
 
 | Name | Purpose | Flag | Context key | Vendor fallback | Default |
 |---|---|---|---|---|---|
-| `ABC_NOMAD_BIN` | override path to the nomad binary | — | — | — | — |
-| `ABC_VAULT_BIN` | override path to the vault binary | — | — | — | — |
-| `ABC_RCLONE_BIN` | override path to the rclone binary | — | — | — | — |
-| `ABC_MC_BIN` | override path to the mc (MinIO Client) binary | — | — | — | — |
-| `ABC_S5CMD_BIN` | override path to the s5cmd binary | — | — | — | — |
-| `ABC_NEXTFLOW_BIN` | override path to the nextflow binary | — | — | — | — |
-| `ABC_NODE_PROBE_BIN` | override path to the abc-node-probe binary | — | — | — | — |
-| `ABC_SHELLCHECK_BIN` | override path to the shellcheck binary | — | — | — | — |
-| `ABC_EGET_BIN` | override path to the eget binary | — | — | — | — |
+| `ABC_BIN_NOMAD` | override path to the nomad binary | — | — | — | — |
+| `ABC_BIN_VAULT` | override path to the vault binary | — | — | — | — |
+| `ABC_BIN_RCLONE` | override path to the rclone binary | — | — | — | — |
+| `ABC_BIN_MC` | override path to the mc (MinIO Client) binary | — | — | — | — |
+| `ABC_BIN_S5CMD` | override path to the s5cmd binary | — | — | — | — |
+| `ABC_BIN_NEXTFLOW` | override path to the nextflow binary | — | — | — | — |
+| `ABC_BIN_NODE_PROBE` | override path to the abc-node-probe binary | — | — | — | — |
+| `ABC_BIN_SHELLCHECK` | override path to the shellcheck binary | — | — | — | — |
+| `ABC_BIN_EGET` | override path to the eget binary | — | — | — | — |
+| `ABC_BIN_ARIA2C` | override path to the aria2c binary (used by abc data download for presigned-URL downloads) | — | — | — | — |
+| `ABC_BIN_MCLI` | override path to the mcli (MinIO Client) binary; ABC_BIN_MC is also checked as fallback | — | — | — | — |
 
 
 ### Debug & test (internal)
@@ -160,8 +166,8 @@ Vendor env vars read silently when the canonical ABC name and active context are
 | `NOMAD_TOKEN` 🔒 | fallback: consulted only when no ABC context is configured | — | — | — | — |
 | `NOMAD_REGION` | fallback for ABC_REGION when ABC context lacks region | — | — | — | — |
 | `NOMAD_NAMESPACE` | fallback for ABC_NAMESPACE when ABC context lacks namespace | — | — | — | — |
-| `VAULT_ADDR` | fallback: consulted only in abc sudo vault passthrough | — | — | — | — |
-| `VAULT_TOKEN` 🔒 | fallback: consulted only in abc sudo vault passthrough | — | — | — | — |
+| `VAULT_ADDR` | fallback: consulted only by abc admin services cli vault | — | — | — | — |
+| `VAULT_TOKEN` 🔒 | fallback: consulted only by abc admin services cli vault | — | — | — | — |
 
 
 ### Subprocess injection
@@ -175,7 +181,7 @@ The CLI constructs these for child processes from the active context. You do not
 | `AWS_ENDPOINT_URL` | constructed for rclone/s5cmd/nextflow/mc subprocesses from active context | — | — | — | — |
 | `AWS_REGION` | constructed for rclone/s5cmd/nextflow/mc subprocesses from active context | — | — | — | — |
 | `AWS_DEFAULT_REGION` | older vendor variant of AWS_REGION; some tools (older aws-cli, boto) only read this | — | — | — | — |
-| `AWS_SESSION_TOKEN` 🔒 | session token for short-lived STS-style credentials, when the backend issues them | — | — | — | — |
+| `AWS_SESSION_TOKEN` 🔒 | session token for grove+ short-lived credentials (STS-style) | — | — | — | — |
 | `AWS_CA_BUNDLE` | custom CA cert path for self-signed S3 endpoints (lab deployments) | — | — | — | — |
 | `AWS_S3_FORCE_PATH_STYLE` | force path-style addressing; required for MinIO and RustFS | — | — | — | — |
 | `S3_FORCE_PATH_STYLE` | older vendor variant of AWS_S3_FORCE_PATH_STYLE | — | — | — | — |

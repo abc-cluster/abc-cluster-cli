@@ -84,7 +84,7 @@ func buildUploadEncryptor(cmd *cobra.Command, cfg *abccfg.Config, opts *uploadOp
 	if dest := strings.TrimSpace(opts.group); dest != "" && dest != encGroup {
 		return nil, fmt.Errorf(
 			"refusing to encrypt for group %q but upload to group %q's bucket — the key and the\n"+
-				"  destination must match. Switch context with 'abc context use' so both move together,\n"+
+				"  destination must match. Switch context with 'abc auth context use' so both move together,\n"+
 				"  or drop --group to upload to your own group.", encGroup, dest)
 	}
 

@@ -26,7 +26,7 @@ func NewCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "emissions",
 		Aliases: []string{"co2", "carbon"},
-		Short:   "Carbon footprint report — reads from ~/.abc/local.db",
+		Short:   "Carbon footprint report — reads from ~/.abc/db/local.db",
 		Long: `Report CO₂e emissions for jobs tracked in the local runs table.
 
 Emissions are estimated from CPU·hours, GPU·hours, memory GB·hours and

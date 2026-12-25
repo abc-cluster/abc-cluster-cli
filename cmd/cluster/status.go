@@ -34,10 +34,7 @@ Shows: Nomad health, node count, running jobs, active context.
 
 With --cloud, delegates to the abc-cloud gateway: shows cluster detail
 (name, region, datacenters, node count) plus a full backend service health
-table (nomad, jurist, minio, tus, etc. with version and latency).
-
-This command was formerly accessible as top-level 'abc status'; that alias
-is deprecated — use 'abc cluster status' going forward.`,
+table (nomad, jurist, minio, tus, etc. with version and latency).`,
 		Args: cobra.MaximumNArgs(1),
 		RunE: runClusterStatus,
 	}

@@ -16,7 +16,7 @@ import (
 // of truth for "which group am I operating as" — encryption uses that context's
 // group (the broker derives it from the token), so the encryption key can never
 // diverge from the context you upload/run under. To use a different group, switch
-// the whole context with `abc context use` (which switches creds + group together).
+// the whole context with `abc auth context use` (which switches creds + group together).
 // It performs NO network call by itself — the provider releases (and caches) the
 // key lazily on first use.
 func newGroupKeyProvider(cmd *cobra.Command, cfg *abccfg.Config) (*keysource.Provider, error) {

@@ -101,7 +101,7 @@ func PersistActiveContextClusterType(tier string) error {
 	}
 	name := strings.TrimSpace(cfg.ActiveContext)
 	if name == "" {
-		return fmt.Errorf("no active_context set; run: abc context use <name>")
+		return fmt.Errorf("no active_context set; run: abc auth context use <name>")
 	}
 	if !cfg.HasDefinedContext(name) {
 		return fmt.Errorf("no saved context %q", name)

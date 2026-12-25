@@ -4,11 +4,8 @@ A research-oriented record primitive: every investigation is a
 branchable, mergeable, annotateable thread of attempts. Backed by
 `~/.abc/db/local.db` (see `docs/reference/local-state.md`).
 
-> **Relocated 2026-05-08:** the canonical command is now
-> `abc project investigation ...` (with `abc project inv ...` as a
-> short alias). The root-level `abc investigation ...` is kept as a
-> deprecated alias for one release; it prints a stderr note and
-> forwards to the new location.
+> `abc investigation ...` was moved to `abc project investigation ...`, and the old
+> name has been removed.
 
 ## Verbs
 

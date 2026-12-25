@@ -311,18 +311,15 @@ This is useful for encrypting files before sharing them via other channels, or f
 
 ### 2.4 Download from a public source to cluster storage
 
-`abc data download` runs the transfer **on the cluster** as a Nomad job — the data never passes through your laptop. Tool binaries are auto-staged from the cluster's binary mirror, so no per-node install is needed:
+`abc data fetch` runs the transfer **on the cluster** as a Nomad job — the data never passes through your laptop. Tool binaries are auto-staged from the cluster's binary mirror, so no per-node install is needed:
 
 ```bash
-abc data download \
+abc data fetch 's3://sra-pub-src-10/SRR19090886/*.fastq.gz' \
   --tool s5cmd \
-  --tool-args '--no-sign-request' \
-  --source 's3://sra-pub-src-10/SRR19090886/*.fastq.gz' \
-  --destination storage \
-  --driver exec
+  --tool-args='--no-sign-request'
 ```
 
-`--destination storage` writes files to your research-group bucket under `s3://<namespace>/downloads/<your-identity>/`. Supported tools: `wget`, `aria2`, `rclone`, `s5cmd`.
+By default the files go to your research-group bucket under `s3://<namespace>/downloads/<your-identity>/`. Supported tools: `wget`, `aria2`, `rclone`, `s5cmd`.
 
 ---
 
@@ -395,7 +392,7 @@ The `researcher` and `project` metadata you passed with `--meta` in Part 2 appea
 | Anything not working | `abc doctor` — runs config + connectivity + a probe job and tells you which layer failed |
 | `connect: connection refused` | You need to be on the Stellenbosch network or Tailscale VPN |
 | `403 Forbidden` | `abc auth context show` — confirm the **seedling** context is active and your token is set |
-| Job goes to wrong namespace | `abc auth context show` — check the `nomad_namespace` field |
+| Job goes to wrong namespace | `abc auth context show` — check which group the context belongs to |
 | `abc data ls` returns no endpoint | Run `abc cluster capabilities sync` to pull storage credentials |
 | `unknown command` | `abc --help` for the command list; `abc <command> --help` for flags |
 

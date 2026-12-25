@@ -534,7 +534,7 @@ func uploadOnePath(cmd *cobra.Command, uploader Uploader, path string, cryptor *
 					if err := stageToWorkbench(cmd, actx, s3Path, dst, slot); err != nil {
 						return fmt.Errorf("[workbench] staging to workbench failed: %w\n"+
 							"  File is still in MinIO at %s\n"+
-							"  Re-run: abc data download --workbench --source %s",
+							"  Re-run: abc data stage %s",
 							err, s3Path, s3Path)
 					}
 				}

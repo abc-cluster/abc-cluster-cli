@@ -21,17 +21,17 @@ func newEmissionsCmd() *cobra.Command {
 		Short: "Manage per-context emissions coefficients in ~/.abc/config.yaml",
 		Long: `Manage the per-context emissions block (Layer 1 of the rate-card resolver).
 
-These values are shared by both ` + "`abc emissions`" + ` (CO₂e) and ` + "`abc water`" + ` (freshwater)
+These values are shared by both ` + "`abc report emissions`" + ` (CO₂e) and ` + "`abc report water`" + ` (freshwater)
 since both use the same energy calculation as their base.
 
 Acceptable keys:
-  grid_factor_gco2_per_kwh   0–2000 g CO2e/kWh          (abc emissions)
+  grid_factor_gco2_per_kwh   0–2000 g CO2e/kWh          (abc report emissions)
   cpu_w                      watts per CPU (≥ 0)          (both)
   gpu_w                      watts per GPU (≥ 0)          (both)
   memory_gb_w                watts per GB DRAM (≥ 0)      (both)
   pue                        PUE multiplier (1.0–3.0)     (both)
-  wue_site                   facility cooling evaporation, 0–10 L/kWh  (abc water)
-  grid_water_intensity       grid I_water, 0–50 L/kWh                  (abc water)
+  wue_site                   facility cooling evaporation, 0–10 L/kWh  (abc report water)
+  grid_water_intensity       grid I_water, 0–50 L/kWh                  (abc report water)
 
 Water formula: Water (L) = energy_kWh × (wue_site + grid_water_intensity)
 
@@ -103,7 +103,7 @@ func runEmissionsShow(cmd *cobra.Command, _ []string) error {
 	printRateF(out, "storage_persistent_w_per_tb", card.Emissions.StoragePersistentWPerTb)
 	printRateF(out, "storage_ec_amplification", card.Emissions.StorageEcAmplification)
 	fmt.Fprintln(out)
-	fmt.Fprintln(out, "Water (shared with `abc water`):")
+	fmt.Fprintln(out, "Water (shared with `abc report water`):")
 	printRateF(out, "wue_site", card.Emissions.WueSite)
 	printRateF(out, "grid_water_intensity", card.Emissions.GridWaterIntensity)
 	return nil
@@ -112,7 +112,7 @@ func runEmissionsShow(cmd *cobra.Command, _ []string) error {
 func runEmissionsSet(cmd *cobra.Command, args []string) error {
 	contextName := state.ActiveContextName()
 	if contextName == "" {
-		return fmt.Errorf("no active context set; run 'abc context use <name>' first")
+		return fmt.Errorf("no active context set; run 'abc auth context use <name>' first")
 	}
 	setKV := map[string]string{}
 	for _, raw := range args {

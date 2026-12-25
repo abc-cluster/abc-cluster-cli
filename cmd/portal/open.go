@@ -197,7 +197,7 @@ func openMagicLinkPortal(reqCtx context.Context, targetURL string, portal string
 
 	if resp.StatusCode == http.StatusUnauthorized {
 		return fmt.Errorf("token rejected by auth service — token may be expired\n" +
-			"  Run 'abc context list' to check your active context")
+			"  Run 'abc auth context list' to check your active context")
 	}
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("auth service returned %d: %s", resp.StatusCode, string(body))

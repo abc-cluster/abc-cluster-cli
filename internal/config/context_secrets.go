@@ -15,7 +15,7 @@ import (
 func (c *Config) ContextForSecrets() (name string, ctx Context, err error) {
 	if c.ActiveContext != "" {
 		if !c.HasDefinedContext(c.ActiveContext) {
-			return "", Context{}, fmt.Errorf("active_context %q is not defined under contexts; fix config or run: abc context use <name>", c.ActiveContext)
+			return "", Context{}, fmt.Errorf("active_context %q is not defined under contexts; fix config or run: abc auth context use <name>", c.ActiveContext)
 		}
 		canonical := c.ResolveContextName(c.ActiveContext)
 		ctx, ok := c.Contexts[canonical]
@@ -29,7 +29,7 @@ func (c *Config) ContextForSecrets() (name string, ctx Context, err error) {
 			return n, ctx, nil
 		}
 	}
-	return "", Context{}, fmt.Errorf("no active_context set; choose the context for secrets and crypt with: abc context use <name>")
+	return "", Context{}, fmt.Errorf("no active_context set; choose the context for secrets and crypt with: abc auth context use <name>")
 }
 
 // ActiveContextCrypt returns stored contexts.<name>.crypt.password and .salt for the context

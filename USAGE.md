@@ -13,7 +13,7 @@ This document describes every command available in the `abc` CLI.
   - [auth whoami](#auth-whoami)
   - [auth token](#auth-token)
   - [auth refresh](#auth-refresh)
-- [context](#context)
+- [auth context](#auth-context)
 - [config](#config)
   - [config init](#config-init)
   - [config set](#config-set-key-value)
@@ -48,7 +48,6 @@ This document describes every command available in the `abc` CLI.
 - [job dispatch](#job-dispatch)
 - [job translate](#job-translate)
 - [job trace](#job-trace)
-- [logs (alias)](#logs-alias)
 - [data upload](#data-upload)
 - [data encrypt](#data-encrypt)
 - [data decrypt](#data-decrypt)
@@ -83,7 +82,6 @@ This document describes every command available in the `abc` CLI.
   - [accounting set](#accounting-set)
 - [report compliance](#report-compliance)
 - [admin services](#admin-services)
-- [status (alias)](#status-alias)
 
 ---
 
@@ -125,8 +123,8 @@ subprocess-injection buckets. The complete generated reference lives in
 
 | Flag      | Scope               | Required for                                   |
 |-----------|---------------------|------------------------------------------------|
-| *(none)*  | User operations     | pipeline, job, data, module, submit, emissions, compliance      |
-| `--sudo`  | Cluster-admin       | `admin services nomad cli -- namespace apply/delete`, `infra compute add/drain`   |
+| *(none)*  | User operations     | pipeline, job, data, module, project, report                    |
+| `--sudo`  | Cluster-admin       | `admin services nomad cli -- namespace apply/delete`, `infra compute add/terminate`   |
 | `--cloud` | Infrastructure      | `cluster provision/decommission`, `accounting set`            |
 | `--user`  | Impersonation       | Act as another user (admin-only; forwarded as `X-ABC-As-User`)|
 | `--exp`   | Experimental        | Community task drivers, unreleased features                   |
@@ -158,13 +156,13 @@ File permissions: `0600`. Sensitive data (passwords, tokens, private keys) is **
 
 ```bash
 # Default debug level (recommended for issue reports)
-abc --debug node add --remote 10.0.0.5
+abc --debug infra compute add --remote 10.0.0.5
 
 # Verbose — includes remote commands
-abc --debug=2 node add --remote 10.0.0.5
+abc --debug=2 infra compute add --remote 10.0.0.5
 
 # Via environment variable
-ABC_CLI_DEBUG=1 abc node add --remote 10.0.0.5
+ABC_CLI_DEBUG=1 abc infra compute add --remote 10.0.0.5
 ```
 
 On failure, the CLI prints:
@@ -415,7 +413,7 @@ $ abc config unset contexts.myorg.region
 
 ---
 
-## `context`
+## `auth context`
 
 Manage saved authentication contexts. Contexts are stored in `~/.abc/config.yaml` under `contexts.<name>`.
 
@@ -446,40 +444,39 @@ defaults:
   region: "za-cpt"
 ```
 
-### `context list`
+### `auth context list`
 
 List all saved contexts and the active context.
 
 ```bash
-$ abc context list
+$ abc auth context list
 ```
 
-### `context show [name]`
+### `auth context show [name]`
 
 Show details for the active context or a named context.
 
 ```bash
-$ abc context show
-$ abc context show org-a-za-cpt
+$ abc auth context show
+$ abc auth context show org-a-za-cpt
 ```
 
-### `context use <name>`
+### `auth context use <name>`
 
 Switch the active context.
 
 ```bash
-$ abc context use org-a-za-cpt
+$ abc auth context use org-a-za-cpt
 ```
 
-### `context add <name>`
+### `auth context add <name>`
 
 Add a new named context and make it active. If `--upload-endpoint` is omitted, `upload_endpoint` is set to `<endpoint>/files/` (normalized, no `//` in the path).
 
 ```bash
-$ abc context add dev \
+$ abc auth context add dev \
   --endpoint https://dev.abc-cluster.cloud \
   --access-token "TOKEN" \
-  --cluster dev-cluster \
   --organization-id org-dev \
   --workspace-id ws-dev \
   --region za-cpt
@@ -488,19 +485,19 @@ $ abc context add dev \
 Optional tus overrides:
 
 ```bash
-$ abc context add dev \
+$ abc auth context add dev \
   --endpoint https://dev.abc-cluster.cloud \
   --upload-endpoint https://uploads.dev.example/files/ \
   --upload-token "UPLOAD_TOKEN" \
   --access-token "TOKEN"
 ```
 
-### `context delete <name>`
+### `auth context delete <name>`
 
 Delete a saved context from the config file.
 
 ```bash
-$ abc context delete org-a-za-cpt
+$ abc auth context delete org-a-za-cpt
 ```
 
 ---
@@ -516,7 +513,7 @@ Manage secrets across three backends: **local** (AES-256-GCM in `~/.abc/config.y
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--backend` | `local` | Secret backend: `local`, `nomad`, or `vault` |
-| `--namespace` | context / `default` | Nomad namespace (nomad and vault backends) |
+| `--namespace` | the context's group / `default` | Nomad namespace (nomad and vault backends). Jobs look for secrets in their group's namespace |
 | `--nomad-addr` | context / env | Nomad API address override |
 | `--nomad-token` | context / env | Nomad ACL token override |
 | `--region` | context / env | Nomad RPC region override |
@@ -592,10 +589,10 @@ Print the Nomad template HCL snippet to read a secret at runtime inside a Nomad 
 
 ```bash
 $ abc secrets ref my-key --backend nomad
-{{ with nomadVar "abc/secrets/default/my-key" }}{{ index . "value" }}{{ end }}
+{{ with nomadVar "abc/secrets/su-mbhg-hostgen/my-key" }}{{ index . "value" }}{{ end }}
 
 $ abc secrets ref my-key --backend vault
-{{ with secret "secret/data/abc/default/my-key" }}{{ .Data.data.value }}{{ end }}
+{{ with secret "secret/data/abc/su-mbhg-hostgen/my-key" }}{{ .Data.data.value }}{{ end }}
 ```
 
 Use these snippets in hand-written job template blocks, `#ABC --secret` / `--secret-file` in [`job run`](#job-run), or `secret://name` in pipeline params (see [`pipeline run`](#pipeline-run) below) — the last two translate automatically.
@@ -667,12 +664,22 @@ abc pipeline run <name-or-url> [flags]
 | `--wave`              | Enable Wave container augmentation (routes to `abc-wave` if healthy, else falls back to `wave.seqera.io`) | |
 | `--fusion`            | Enable Fusion filesystem alongside Wave (requires `--wave` and an `s3://` work dir) | |
 | `--scratch-gb`        | Scratch storage reservation (GB) for accounting/emissions reporting |         |
-| `--name`              | Override Nomad job name                                             | `nextflow-head` |
+| `--name`              | Name used in the Nomad job name, after the run tag                   | the pipeline |
 | `--resume`            | Append `-resume` to the `nextflow run` command (checkpoint restart) |         |
 | `--wait`              | Block until the head job completes                                  |         |
 | `--logs`              | Stream head job logs after submit                                   |         |
 | `--dry-run`           | Print generated HCL without submitting                              |         |
 | `--estimate`          | Show what earlier runs of this pipeline cost, without submitting    |         |
+| `--downloads`         | With `--estimate`: how many times the results will be downloaded    | `1`     |
+| `--share`             | Make the derived work dir and results readable by the group (same as `--visibility=group`) | |
+| `--visibility`        | Who can read the derived work dir and results: `user` or `group`    | `user`  |
+| `--node`              | Pin the head job to a node; add `--pin-workers` to pin the tasks too |        |
+| `--worker-exclude-host` | Keep every task off this node (repeatable)                        |         |
+| `--singularity`, `--apptainer` | Use that container runtime instead of Docker               |         |
+| `--disk`              | Head job disk in MB                                                 | `4096`  |
+| `--env`               | Pass an environment variable to the head job, `KEY=VALUE` or `KEY` (repeatable) | |
+| `--git-token`         | `GITHUB_TOKEN` for cloning a private pipeline                       |         |
+| `--wave-endpoint`     | Wave endpoint to use instead of the routed one                      |         |
 
 > **`--nf-plugin-version` was removed** — pin the plugin with `--plugin nf-nomad@<v>` instead (plugins otherwise default to the newest published release via the bare id). The legacy `--nf-version`, `--datacenter`, `--work-dir`, `--cpu`, and `--memory` flags still work but are now hidden from `--help`; prefer node-pool placement (`--head-pool` / `--worker-pool`) and auto-derived work dirs. Run `abc pipeline run --help` for the full current flag set.
 
@@ -822,17 +829,14 @@ abc pipeline import rnaseq.yaml --name rnaseq-v2   # override name
 
 ### `pipeline params <name>`
 
-Show or validate the parameter schema for a saved pipeline. With `--auto-latest`, fetches the
-upstream schema from the repository and merges it with locally saved overrides.
+Show the parameter schema for a saved pipeline.
 
 | Flag | Description |
 |------|-------------|
-| `--auto-latest` | Fetch latest parameter schema from the upstream repository (stub) |
 | `--json` | Output params as JSON |
 
 ```bash
 abc pipeline params rnaseq
-abc pipeline params rnaseq --auto-latest
 ```
 
 ---
@@ -1112,7 +1116,7 @@ abc job run qc.sh
 
 Asks the [Seqera Wave](https://www.nextflow.io/docs/latest/wave.html) service to build a container image from an `environment.yml` at submit time, then runs your script in that image. The Wave-built image gets cached, so subsequent runs with the same env hash skip the build.
 
-This runtime requires a **cluster-side Wave endpoint** — operators configure it via `abc admin services wave …`. If your context doesn't have a Wave endpoint, the runtime errors at submit time with a friendly note pointing at the setup command.
+This runtime requires a **cluster-side Wave endpoint** — operators set its address as `admin.services.wave.http` in the context. If your context doesn't have a Wave endpoint, the runtime errors at submit time with a friendly note pointing at the setup command.
 
 **Allowed Nomad task drivers:** `docker`, `containerd-driver`, `podman`, `singularity` (anything that runs OCI images). NOT supported on host-side drivers (`exec`, `exec2`, `raw_exec`) — Wave's whole point is to package the env *into* the image.
 
@@ -1176,7 +1180,7 @@ Every OCI driver (`docker`, `containerd-driver`, `podman`, `singularity`) now pr
 
 - Same default shell (`/bin/sh`).
 - Same in-container `$(hostname)` shape (`${NOMAD_SHORT_ALLOC_ID}` — 8-char Nomad alloc identifier).
-- Same script-wrapping pattern (singularity uses an inlined `-c` body because apptainer doesn't bind `${NOMAD_TASK_DIR}` by default — see the smoke notes in the brainstorm tracker; from the user's side it's transparent).
+- Same script-wrapping pattern (singularity uses an inlined `-c` body because apptainer doesn't bind `${NOMAD_TASK_DIR}` by default — from the user's side it's transparent).
 
 **Auto-driver resolution** picks the safer option when you don't pin a driver:
 
@@ -1611,16 +1615,6 @@ abc job trace my-job --alloc a1b2c3d4
 
 ---
 
-## `logs` (alias)
-
-Top-level alias for `abc job logs`. Accepts all the same flags.
-
-```
-abc logs <job-id> [flags]
-```
-
----
-
 ## `data upload`
 
 Upload a local file or folder using the tus resumable upload protocol.
@@ -1842,7 +1836,7 @@ abc data download <accession> [accession...] [flags]
 |------------------|-----------------------------------------------------------------------------|
 | `--from`         | Source database ID/alias (auto-detected when omitted): `sra`, `ena`, `geo`, `refseq` |
 | `--format`       | Output format (default: the database default, e.g. `fastq`)                 |
-| `--destination`  | `storage` → MinIO under `downloads/<user>/` (default), or an explicit `s3://...` URI |
+| `--destination`  | `storage` → `downloads/<user>/` in your group's bucket (default), or an explicit `s3://...` URI |
 | `--storage-path` | Override the S3 path under `--destination storage`                          |
 | `--name`         | Custom pipeline run name                                                    |
 | `--profile`      | Nextflow profile (e.g. `singularity`, `docker`)                             |
@@ -1852,7 +1846,8 @@ abc data download <accession> [accession...] [flags]
 | `--params-file`  | YAML/JSON params file (alternative to positional accessions)                |
 | `--node`         | Pin the Nomad job to a specific node (UUID or name)                         |
 
-At least one accession argument or `--params-file` is required.
+At least one accession argument or `--params-file` is required. The destination replaces an
+`outdir` set in the params file. A context that belongs to no group needs an explicit address.
 
 ```bash
 # Auto-detect SRA and submit nf-core/fetchngs:
@@ -2531,7 +2526,9 @@ abc --cloud cluster decommission my-cluster --yes
 
 ## `report`
 
-`abc report` is the **canonical showback command**. It reads `~/.abc/db/local.db` only — no network calls, no controller dependency — and prints the closed-loop summary: investigations completed, pipeline runs, total compute, spend, carbon emissions, and estimated researcher-time saved.
+`abc report` is the **canonical showback command**. The summary reads `~/.abc/db/local.db` only, with no network calls, and prints investigations, pipeline runs, total compute, spend and carbon emissions.
+
+`abc report runs` lists the cost of each run and `abc report storage` what stored files cost per month; both also read the cluster. See the [report reference](docs/reference/abc-report.md).
 
 The same rate-card resolver feeds `abc accounting` (write-side caps) and `abc report` (read-side showback), so spend and emissions agree to within float epsilon for the same window.
 
@@ -2549,6 +2546,7 @@ abc report [flags]
 | `--until`        | Window end (`YYYY-MM-DD`)                                                    | now     |
 | `--by`           | Aggregation axis: `investigation` \| `pipeline` \| `project` \| `user` (JSON-only in v1) | (personal summary) |
 | `--json`         | Emit machine-readable JSON; metric IDs as keys                               | `false` |
+| `--show-rate-card` | Add every rate and its source                                              | `false` |
 | `--technical`    | Use frozen metric IDs instead of human titles in text output                 | `false` |
 | `--all-contexts` | (deferred) cross-context aggregation; currently rejects with a clear error  | `false` |
 
@@ -2564,25 +2562,11 @@ Total compute:                        47 CPU-hrs, 0 GPU-hrs
 Spend this period:                    R 1,420
 Emissions this period:                47.3 kg CO₂e
 
-Research time saved (estimated):
-  Auto-retry handled it for you      →  ~0.5 hrs
-  Smart resource defaults accepted   →  n/a (requires migration 0009 data)
-  Failure summaries (vs. log diving) →  ~1.0 hrs
-  Reused protocols (vs. from scratch)→  ~2.0 hrs
-  ──────────────────────────────────────────────────
-  Total:                                ~3.5 hrs
-
-Research time saved:    3.5 hours
-Hourly compensation:    R 350
-Amount:                 R 1,225
-
-Rate card (effective):
-  cost.cpu_hour                       0.50      built-in    (SA on-prem indicative)
-  cost.postdoc_per_hour               350       built-in    (HSRC 2025 SA postdoctoral compensation guidance)
-  emissions.grid_factor_gco2_per_kwh  900       built-in    (Eskom 2023)
-  emissions.pue                       1.50      built-in    (Uptime 2023)
-  ... (12 rows total)
+These rates are suggestive based on the reasonable default values,
+the real-time rates are coming soon.
 ```
+
+`--show-rate-card` adds every rate and where it comes from.
 
 ### Examples
 
@@ -2648,7 +2632,9 @@ abc config emissions set emissions.grid_factor_gco2_per_kwh=950
 abc config emissions set emissions.pue=1.27
 ```
 
-The `Rate card (effective)` footer reflects whichever layer each value came from.
+The three network rates (`cost.network_site_gb`, `cost.network_link_gb`,
+`cost.network_cloud_out_gb`) have no built-in value and are reported as "not set" until you
+choose one. 0 is allowed.
 
 ---
 
@@ -2756,12 +2742,3 @@ abc admin services version nomad
 abc admin services version jurist
 ```
 
----
-
-## `status` (alias)
-
-Top-level alias — shows the health of all backend services at once.
-
-```bash
-abc status
-```

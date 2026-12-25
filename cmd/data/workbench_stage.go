@@ -39,7 +39,7 @@ func workbenchSlotFromCtx(actx abccfg.Context) (string, error) {
 		return "", fmt.Errorf(
 			"--workbench requires a pool slot context (auth.whoami not set)\n" +
 				"  Verify you are using the correct abc context with a valid Nomad pool token.\n" +
-				"  Run: abc context list",
+				"  Run: abc auth context list",
 		)
 	}
 	slot := utils.WhoamiPathSegment(actx.Auth.Whoami)

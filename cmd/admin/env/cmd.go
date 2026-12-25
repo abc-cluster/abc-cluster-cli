@@ -146,7 +146,7 @@ func newShowCmd() *cobra.Command {
 func runShow(out io.Writer, name string) error {
 	entry, ok := envvars.Lookup(name)
 	if !ok {
-		return fmt.Errorf("env var %q is not in the registry; run `abc env list` to see canonical names", name)
+		return fmt.Errorf("env var %q is not in the registry; run `abc admin env list` to see canonical names", name)
 	}
 	r := buildResolver()
 	defer warningTrap(out)()

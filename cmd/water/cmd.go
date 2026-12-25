@@ -17,7 +17,7 @@
 //
 //	Water (L) = energy_kWh × (wue_site + grid_water_intensity)
 //
-// where energy_kWh uses the same CCF v3 coefficients as `abc emissions`, so
+// where energy_kWh uses the same CCF v3 coefficients as `abc report emissions`, so
 // the two reports are always consistent on energy while applying their own
 // environmental dimension (CO₂e vs freshwater litres).
 //
@@ -33,8 +33,8 @@
 //
 // Overriding for cross-node comparison (see brainstorm for per-site values):
 //
-//	abc water --wue-site=0.2 --grid-water-intensity=0.9   # Belgium / KU Leuven
-//	abc water --wue-site=0.5 --grid-water-intensity=15.0  # Kenya hydro estimate
+//	abc report water --wue-site=0.2 --grid-water-intensity=0.9   # Belgium / KU Leuven
+//	abc report water --wue-site=0.5 --grid-water-intensity=15.0  # Kenya hydro estimate
 //
 // No network calls — everything is read from ~/.abc/local.db.
 package water
@@ -55,7 +55,7 @@ func NewCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:     "water",
 		Aliases: []string{"wue"},
-		Short:   "Freshwater consumption report — reads from ~/.abc/local.db",
+		Short:   "Freshwater consumption report — reads from ~/.abc/db/local.db",
 		Long: `Report freshwater consumption for jobs tracked in the local runs table.
 
 Uses the Program WUE formula (The Green Grid, 2012):
@@ -63,7 +63,7 @@ Uses the Program WUE formula (The Green Grid, 2012):
   Water (L) = energy_kWh × (wue_site + grid_water_intensity)
 
 where energy_kWh is computed from CPU·hours, GPU·hours, and memory GB·hours
-using the same CCF v3 coefficients as ` + "`abc emissions`" + ` — both reports
+using the same CCF v3 coefficients as ` + "`abc report emissions`" + ` — both reports
 draw from the same energy base so the numbers are always consistent.
 
 Rate-card override chain (Layer 2 wins):

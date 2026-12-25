@@ -80,8 +80,8 @@ var Metrics = []MetricLabel{
 	{ID: "resource_fit", Title: "Right-sized requests", Gloss: "How close requested CPU/RAM matched what was used", Unit: UnitPercent},
 	{ID: "cost_per_investigation", Title: "Spend per question", Gloss: "ZAR per investigation, resolved via internal/accounting rate card", Unit: UnitCurrency},
 	{ID: "emissions_per_investigation", Title: "Carbon per question", Gloss: "kg CO₂e attributed to each investigation, resolved via internal/emissions", Unit: UnitKgCO2e},
-	{ID: "spend_zar", Title: "Total spend", Gloss: "Window-wide ZAR aggregate (matches abc accounting for same window)", Unit: UnitCurrency},
-	{ID: "emissions_kgco2e", Title: "Total emissions", Gloss: "Window-wide kg CO₂e (matches abc emissions for same window)", Unit: UnitKgCO2e},
+	{ID: "spend_zar", Title: "Total spend", Gloss: "Window-wide ZAR aggregate (same rate card as abc report runs)", Unit: UnitCurrency},
+	{ID: "emissions_kgco2e", Title: "Total emissions", Gloss: "Window-wide kg CO₂e (same coefficients as abc report emissions)", Unit: UnitKgCO2e},
 	{ID: "hours_saved", Title: "Research time saved", Gloss: "Headline composite: estimated busywork avoided", Unit: UnitHours},
 }
 

@@ -1,7 +1,8 @@
 # `abc report`
 
-Researcher-productivity summary read entirely from `~/.abc/db/local.db`. No
-network calls — `abc report` is a seed-tier-native command.
+What your runs cost and emitted. The summary, `abc report`, is read entirely from
+`~/.abc/db/local.db` and makes no network calls. `abc report runs` and
+`abc report storage` also read the cluster.
 
 ## Usage
 
@@ -15,6 +16,7 @@ abc report --technical          # metric IDs replace human Titles
 
 abc report runs                 # per-run cost + emissions table (subverb)
 abc report runs --full          # forensic per-row block (run_id, nomad job, …)
+abc report storage              # what stored files cost each month
 ```
 
 ## Flags
@@ -65,7 +67,7 @@ Adding a metric requires populating all four fields (ID, Title, Gloss, Unit) in
 the same patch. The ID contract is enforced by tests; titles are capped at 32
 characters.
 
-## Research time saved (heuristic; JSON / `--show-rate-card` only)
+## Research time saved (heuristic; JSON only)
 
 > **Removed from default text output (2026-05-27).** The `hours_saved`
 > family is a set of compile-time heuristics (counts of auto-retries,
@@ -152,6 +154,10 @@ Rate card (effective):
   cost.gpu_hour                       9         built-in    (abc-cluster-cli vX — SA on-prem indicative)
   cost.memory_gb_hour                 0.05      built-in    (abc-cluster-cli vX — SA on-prem indicative)
   cost.storage_scratch_gb_hour        0.0001    built-in    (amortised enterprise NVMe + power)
+  cost.storage_persistent_gb_month    0.1       built-in    (…)
+  cost.network_site_gb                not set
+  cost.network_link_gb                not set
+  cost.network_cloud_out_gb           not set
   cost.postdoc_per_hour               350       built-in    (HSRC 2025 SA postdoctoral compensation guidance)
   emissions.grid_factor_gco2_per_kwh  900       built-in    (Eskom Integrated Annual Report 2023)
   emissions.cpu_w                     12        built-in    (Cloud Carbon Footprint v3 coefficient set)
@@ -236,11 +242,12 @@ built-in value:
 
 | Rate | For |
 |---|---|
-| `cost.network_site_gb` | traffic inside the site; no report uses it yet |
+| `cost.network_site_gb` | traffic inside the site; used by [`abc pipeline run --estimate`](./pipeline.md#estimating-the-cost) |
 | `cost.network_link_gb` | traffic over the institution's link |
 | `cost.network_cloud_out_gb` | what a cloud charges for data leaving it; added to the link rate |
 
-A rate nobody has set is reported as "not set". If you pay a flat fee, say so:
+A rate nobody has set is reported as "not set". An older config that sets
+`cost.storage_egress_gb` is read as the link rate. If you pay a flat fee, say so:
 
 ```
 abc config accounting set cost.network_link_gb=0

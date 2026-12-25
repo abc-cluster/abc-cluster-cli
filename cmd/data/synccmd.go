@@ -1,7 +1,7 @@
 package data
 
 // synccmd.go — `abc data sync`
-// Wraps s5cmd sync. All flags pass through verbatim.
+// Wraps s5cmd sync. s5cmd flags are not passed through.
 // Named synccmd.go to avoid conflict with Go stdlib sync package.
 
 import (
@@ -18,8 +18,8 @@ func newSyncCmd() *cobra.Command {
 		SilenceUsage: true,
 		Long: `Sync objects from source to destination using s5cmd sync.
 
-src and dst accept s3:// URIs and local paths. All flags after the paths
-are forwarded to s5cmd verbatim.
+src and dst accept s3:// URIs and local paths. Objects that exist only in dst
+are kept. s5cmd flags such as --delete are not accepted.
 
 Examples:
 
@@ -27,13 +27,7 @@ Examples:
   abc data sync ./results/ s3://su-mbhg-hostgen/user/calm-dassie/results/
 
   # Sync between two storage prefixes:
-  abc data sync s3://su-mbhg-hostgen/user/calm-dassie/ s3://su-mbhg-hostgen/backup/
-
-  # Sync and delete objects in dst not present in src:
-  abc data sync s3://src/ s3://dst/ --delete
-
-  # Dry-run to preview what would change:
-  abc data sync s3://src/ s3://dst/ --dry-run`,
+  abc data sync s3://su-mbhg-hostgen/user/calm-dassie/ s3://su-mbhg-hostgen/backup/`,
 		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := config.Load()

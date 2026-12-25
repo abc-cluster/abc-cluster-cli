@@ -41,9 +41,7 @@ binary remains CGO-free.
 - `abc localdb migrate` — explicitly apply pending migrations.
 - `abc localdb vacuum` — reclaim space (`VACUUM`).
 
-> The `abc cache` group is the deprecated former name of `abc localdb`. It
-> remains as an alias for one release and prints a one-line deprecation note
-> at invocation; new scripts should use `abc localdb`.
+> `abc cache` was renamed to `abc localdb`, and the old name has been removed.
 
 ## Schema versioning and migrations
 

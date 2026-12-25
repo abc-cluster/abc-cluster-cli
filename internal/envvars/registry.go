@@ -262,7 +262,7 @@ var Registry = []Entry{
 	{
 		Name:    "ABC_CLI_SUDO",
 		Bucket:  BucketABCCLI,
-		Purpose: "operator passthrough mode: =1 unlocks abc sudo <vendor> commands",
+		Purpose: "=1 acts at cluster-admin scope, same as --sudo",
 	},
 	{
 		Name:    "ABC_CLI_CLOUD_MODE",
@@ -584,7 +584,7 @@ var Registry = []Entry{
 	{
 		Name:    "VAULT_ADDR",
 		Bucket:  BucketVendorFallback,
-		Purpose: "fallback: consulted only in abc sudo vault passthrough",
+		Purpose: "fallback: consulted only by abc admin services cli vault",
 		Shadowing: []Shadow{
 			{Selector: "local", Service: "vault", Field: "http"},
 			{Selector: "nomad", Service: "vault", Field: "http"},
@@ -595,7 +595,7 @@ var Registry = []Entry{
 		Name:    "VAULT_TOKEN",
 		Bucket:  BucketVendorFallback,
 		Secret:  true,
-		Purpose: "fallback: consulted only in abc sudo vault passthrough",
+		Purpose: "fallback: consulted only by abc admin services cli vault",
 		Shadowing: []Shadow{
 			{Selector: "local", Service: "vault", Field: "access_key"},
 			{Selector: "nomad", Service: "vault", Field: "access_key"},

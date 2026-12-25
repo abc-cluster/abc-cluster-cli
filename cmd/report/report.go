@@ -40,11 +40,11 @@ var reportCapabilities = capability.Required{
 func NewCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "report",
-		Short: "Researcher productivity report — read locally from ~/.abc/local.db",
+		Short: "Researcher productivity report — read locally from ~/.abc/db/local.db",
 		Long: `Print a personal productivity summary: investigations, runs,
 compute, and an estimate of how much accidental time the platform
 returned to you. No network calls — everything is read from
-~/.abc/local.db. See docs/reference/abc-report.md for the metric
+~/.abc/db/local.db. See docs/reference/abc-report.md for the metric
 mapping table and JSON schema.`,
 		RunE: runReport,
 	}

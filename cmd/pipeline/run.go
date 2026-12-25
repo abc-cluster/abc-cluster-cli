@@ -91,6 +91,9 @@ EXAMPLES
   # Dry-run: print generated HCL without submitting
   abc pipeline run nextflow-io/hello --dry-run
 
+  # What earlier runs cost, and what 20 downloads of the results would add
+  abc pipeline run nextflow-io/hello --estimate --downloads 20
+
   # Submit and stream head job logs
   abc pipeline run rnaseq --wait --logs`,
 		Args: cobra.ExactArgs(1),
@@ -134,7 +137,7 @@ EXAMPLES
 	cmd.Flags().StringArray("worker-exclude-host", nil, "Force every spawned process OFF this Nomad node name (repeatable; combine with --node to enforce a true head≠worker distributed test)")
 
 	// Nomad placement
-	cmd.Flags().StringSlice("datacenter", nil, "Nomad datacenter(s) (default: dc1)")
+	cmd.Flags().StringSlice("datacenter", nil, "Nomad datacenter(s) (default: the context's, else any)")
 
 	// Head job resource overrides
 	cmd.Flags().String("nf-version", "", "Nextflow Docker image tag (default: 26.04.3)")
@@ -148,7 +151,7 @@ EXAMPLES
 	cmd.Flags().Float64("scratch-gb", 0, "Scratch storage reservation (GB) for accounting/emissions reporting")
 
 	// Job identity
-	cmd.Flags().String("name", "", "Override Nomad job name (default: nextflow-head)")
+	cmd.Flags().String("name", "", "Name used in the Nomad job name, after the run tag (default: from the pipeline)")
 
 	// Auto-attach to active project / investigation (per spec abc-investigation §E).
 	cmd.Flags().String("project", "", "Override active project (slug or ID); --no-project disables")
@@ -189,7 +192,7 @@ EXAMPLES
 	// Dev plugin set — opt the run into the cluster's nf-abc-cluster-dev meta-plugin bundle.
 	cmd.Flags().Bool("dev-plugins", false,
 		"Load the nf-abc-cluster-dev plugin bundle into the head container "+
-			"(requires `abc admin tools push` to have shipped the bundle)")
+			"(requires 'abc admin tools push' to have shipped the bundle)")
 
 	// Pin specific published plugin versions — repeatable, format `id@version`.
 	// Use to test a published plugin release without --dev-plugins, e.g.
@@ -205,13 +208,14 @@ EXAMPLES
 	// Independent of --dev-plugins; the two flags can be combined freely.
 	cmd.Flags().Bool("dev-nextflow", false,
 		"Replace the head container's nextflow binary with the custom fork registered "+
-			"as nextflow-dev in tools.toml (requires `abc admin tools push` to have shipped it)")
+			"as nextflow-dev in tools.toml (requires 'abc admin tools push' to have shipped it)")
 
 	// Behaviour
 	cmd.Flags().Bool("wait", false, "Block until the head job completes")
 	cmd.Flags().Bool("logs", false, "Stream head job logs after submit")
 	cmd.Flags().Bool("dry-run", false, "Print generated HCL without submitting")
 	cmd.Flags().Bool("estimate", false, "Show what earlier runs of this pipeline cost, without submitting")
+	cmd.Flags().Int("downloads", 1, "With --estimate: how many times the results will be downloaded")
 	cmd.Flags().Duration("timeout", watchTimeout, "Max time to wait for head job completion when using --wait (0 = no limit)")
 
 	advhelp.Register(cmd, []string{
@@ -449,8 +453,12 @@ func runPipeline(cmd *cobra.Command, args []string) error {
 
 	spec := mergeSpec(base, override)
 
+	downloads, _ := cmd.Flags().GetInt("downloads")
 	if est, _ := cmd.Flags().GetBool("estimate"); est {
-		return runEstimate(cmd, spec.Repository)
+		return runEstimate(cmd, spec.Repository, downloads)
+	}
+	if cmd.Flags().Changed("downloads") {
+		return fmt.Errorf("--downloads only works with --estimate")
 	}
 
 	// Mint the run tag BEFORE spec.defaults() so the bucket-layout

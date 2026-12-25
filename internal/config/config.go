@@ -27,7 +27,7 @@
 //	    region:          ""
 //	    cluster_type:    "abc-nodes"  # optional: abc-nodes | abc-cluster | abc-cloud
 //	    namespace:       ""           # Nomad namespace; for abc-cluster tier stamped at claim time (e.g. "su-mbhg-bioinformatics")
-//	    aliases:         ["lab"]      # optional: alternate names for abc context use (alias: "x" is also accepted)
+//	    aliases:         ["lab"]      # optional: alternate names for abc auth context use (alias: "x" is also accepted)
 //	    crypt:           # optional; local rclone crypt + abc secrets key material
 //	      password: "..."
 //	      salt:     "..."
@@ -165,7 +165,7 @@ type Context struct {
 	LegacyNomadAddr  string   `yaml:"nomad_addr,omitempty"`
 	LegacyNomadToken string   `yaml:"nomad_token,omitempty"`
 
-	// Aliases are alternate names for this context (abc context use <name>).
+	// Aliases are alternate names for this context (abc auth context use <name>).
 	// Singular "alias" in YAML is merged into Aliases on load.
 	Aliases []string `yaml:"aliases,omitempty"`
 	Alias   string   `yaml:"alias,omitempty"`

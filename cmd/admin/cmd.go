@@ -121,7 +121,7 @@ func newAppCmd() *cobra.Command {
 		Short: "Manage application-level entities: workspaces, organizations",
 		Long: `Commands for managing application-level entities on the ABC-cluster platform.
 
-(Application-level namespaces are managed via: abc admin services nomad namespace)`,
+(Nomad namespaces are managed with: abc admin services nomad cli -- namespace <args>)`,
 	}
 
 	return cmd

@@ -18,7 +18,7 @@ status reviews, and exporting for methods sections.
 
 > **Cluster:** None required for this tutorial — every command writes to the
 > local `~/.abc/db/local.db`. Pipeline submissions in this tutorial are
-> illustrative; replace `abc pipeline run …` with `abc pipeline run … --no-submit`
+> illustrative; replace `abc pipeline run …` with `abc pipeline run … --dry-run`
 > if you want to follow along without a live cluster.
 
 ## Part 1 — Set the stage (5 min)
@@ -61,8 +61,8 @@ abc project investigation annotate warm-cedar-2 --tag=hypothesis \
 
 # Hypothesis 1 — try fastp on a sample of 12 samples
 abc pipeline run nf-core/qc-fastp@2.1.0 \
-  --input=cohort/samplesheet-pilot12.csv \
-  --params=qc/fastp.json
+  --param input=cohort/samplesheet-pilot12.csv \
+  --params-file=qc/fastp.json
 # RUN auto-attached to warm-cedar-2
 ```
 
@@ -83,7 +83,7 @@ abc project investigation branch warm-cedar-2 "falco speed comparison"
 abc project investigation use falco-speed-comparison
 # → I-quiet-falcon-9
 
-abc pipeline run nf-core/qc-falco@1.4 --input=cohort/samplesheet-pilot12.csv
+abc pipeline run nf-core/qc-falco@1.4 --param input=cohort/samplesheet-pilot12.csv
 
 abc project investigation annotate quiet-falcon-9 --tag=observation \
   --note="falco runs 11x faster than FastQC on the same data; output format identical"
@@ -108,8 +108,6 @@ abc project investigation annotate warm-cedar-2 --tag=decision \
 
 abc project investigation annotate warm-cedar-2 --tag=insight \
   --note="MultiQC aggregation is non-negotiable. Tool produces single-page cohort overview that drove the decision."
-
-abc project investigation close warm-cedar-2
 ```
 
 Render to confirm what was decided:
@@ -176,8 +174,8 @@ project-level lineage view later.
 ```bash
 # DeepVariant first
 abc pipeline run google/deepvariant@1.6.1 \
-  --input=cohort/samplesheet-12.csv \
-  --reference=reference/Mtb_H37Rv.fasta
+  --param input=cohort/samplesheet-12.csv \
+  --param reference=reference/Mtb_H37Rv.fasta
 
 abc project investigation annotate bright-otter-3 --tag=observation \
   --note="DeepVariant called 8431 SNPs across 12 samples. concordance with truth set 99.2%."
@@ -188,7 +186,7 @@ abc project investigation use gatk-comparison
 # → I-tidy-beaver-5
 
 abc pipeline run broadinstitute/gatk-haplotypecaller@4.5.0 \
-  --input=cohort/samplesheet-12.csv
+  --param input=cohort/samplesheet-12.csv
 
 abc project investigation annotate tidy-beaver-5 --tag=observation \
   --note="GATK called 7892 SNPs; concordance 98.7%. DeepVariant catches ~540 more variants."
@@ -207,8 +205,6 @@ Notice the merge carried `tidy-beaver-5`'s observation + insight back into
 abc project investigation use bright-otter-3
 abc project investigation annotate bright-otter-3 --tag=decision \
   --note="DeepVariant primary; GATK as parallel sanity-check on every cohort run"
-
-abc project investigation close bright-otter-3
 ```
 
 ## Part 4 — Resistance profiling — still active (5 min)
@@ -225,7 +221,7 @@ abc project investigation annotate cosmic-pelican-7 --tag=hypothesis \
   --note="TBProfiler's curated catalogue should outperform Mykrobe's k-mer approach on our XDR-enriched cohort"
 
 abc pipeline run jodyphelan/tbprofiler@5.0.0 \
-  --input=cohort/samplesheet-12.csv
+  --param input=cohort/samplesheet-12.csv
 
 abc project investigation annotate cosmic-pelican-7 --tag=observation \
   --note="TBProfiler flagged 4 XDR strains, 7 MDR, 1 pansusceptible. Result matches phenotypic DST in 11/12."
@@ -412,7 +408,7 @@ When the project ends, you have two choices:
 ```bash
 abc project investigation list --project=tb-cohort-2026 \
   --status=active --output=json | jq -r '.[].name' | \
-  while read s; do abc investigation tag $s --add=archived; done
+  while read s; do abc project investigation tag $s --add=archived; done
 ```
 
 **Delete the whole project** — purges every nested investigation + annotation +

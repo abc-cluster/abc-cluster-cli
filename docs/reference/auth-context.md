@@ -6,22 +6,19 @@ sidebar_position: 3
 
 Manage cluster contexts and local configuration.
 
-> **Relocated 2026-05-08:** `abc context ...` was moved under `abc auth context ...`.
-> The root-level `abc context` is kept as a deprecated alias for one release —
-> it prints a one-line stderr note and forwards to the new location. Update
-> scripts to `abc auth context ...` at your convenience.
+> `abc context ...` was moved to `abc auth context ...`, and the old name has been removed.
 
 ## auth context add
 
-Create a new named context and optionally make it active:
+Create a new named context and make it active:
 
 ```bash
 abc auth context add <name> \
-  --url https://api.abc-cluster.io \
+  --endpoint https://api.abc-cluster.io \
   --access-token <token> \
-  --workspace <workspace-id> \
+  [--workspace-id <workspace-id>] \
   [--region <region>] \
-  [--org <org-id>]
+  [--organization-id <org-id>]
 ```
 
 ## auth context list
@@ -40,10 +37,10 @@ abc auth context use <name>
 ABC_CLI_CONTEXT=dev abc job list
 ```
 
-## auth context remove
+## auth context delete
 
 ```bash
-abc auth context remove <name>
+abc auth context delete <name>
 ```
 
 ## config init

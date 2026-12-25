@@ -32,8 +32,7 @@ This is where cli-managed fields like default region, output format, and
 saved authentication contexts are stored. First-time "abc config init" writes
 a "default" context entry you can fill with "abc auth login" or "abc auth context add".
 
-Sensitive fields (access_token) can be encrypted with mozilla/sops.
-See 'abc config encryption' for details.
+The file holds your access tokens; keep it private.
 
 Subcommands:
   abc config init       Create config file and seed a placeholder "default" context
@@ -85,7 +84,7 @@ func runConfigInit(cmd *cobra.Command, args []string) error {
 	if ac := strings.TrimSpace(c.ActiveContext); ac != "" {
 		fmt.Fprintf(os.Stderr, "✓ Active context: %s (edit with: abc auth login  or  abc auth context add ...)\n", ac)
 	} else {
-		fmt.Fprintf(os.Stderr, "✓ Placeholder context %q added; pick active with: abc context use <name>\n", cfg.DefaultContextName)
+		fmt.Fprintf(os.Stderr, "✓ Placeholder context %q added; pick active with: abc auth context use <name>\n", cfg.DefaultContextName)
 	}
 	return nil
 }
@@ -105,7 +104,7 @@ Supported keys follow a dot-separated path:
 			contexts.<name>.upload_token      Tus upload token
 	contexts.<name>.access_token      Access token
 	contexts.<name>.cluster_type      Platform tier (abc-nodes | abc-cluster | abc-cloud)
-	contexts.<name>.aliases           Comma-separated alternate names for abc context use
+	contexts.<name>.aliases           Comma-separated alternate names for abc auth context use
 	contexts.<name>.organization_id   Organization ID
 	contexts.<name>.workspace_id      Workspace ID
 	contexts.<name>.region            Region override for context

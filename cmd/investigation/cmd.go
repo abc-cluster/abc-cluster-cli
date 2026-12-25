@@ -406,7 +406,7 @@ func newBranchCmd() *cobra.Command {
 				return err
 			}
 			fmt.Fprintf(cm.OutOrStdout(), "Branched %s → %s (%s)\n", parent.Slug, child.Slug, child.InvestigationID)
-			fmt.Fprintln(cm.OutOrStdout(), "Active investigation unchanged. Run `abc investigation use "+child.Slug+"` to switch.")
+			fmt.Fprintln(cm.OutOrStdout(), "Active investigation unchanged. Run `abc project investigation use "+child.Slug+"` to switch.")
 			return nil
 		},
 	}

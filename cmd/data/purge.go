@@ -96,7 +96,7 @@ Examples:
 				fmt.Fprintln(cmd.ErrOrStderr(),
 					"note: on an unversioned bucket this removed the single stored copy "+
 						"(equivalent to delete). Enable versioning via "+
-						"'abc operator minio setup-bucket' for version-aware erasure.")
+						"'abc admin services minio setup-bucket' for version-aware erasure.")
 			}
 			return nil
 		},

@@ -67,7 +67,7 @@ Prompts for API endpoint and access token, then saves them to a new context.
 Context name defaults to derived from endpoint and region, e.g. 'org-a-za-cpt'.
 
 Credentials are stored at ~/.abc/config.yaml (or ABC_CLI_CONFIG_FILE).
-See 'abc config encryption' for SOPS support.`,
+That file holds your access tokens; keep it private.`,
 		Args: cobra.NoArgs,
 		RunE: runLogin,
 	}
@@ -220,7 +220,7 @@ func newWhoamiCmd() *cobra.Command {
 		Long: `Display the current user identity and active context details.
 
 Resolves your identity from the cluster and caches it in the active context so
-it appears in 'abc config show' and other identity-aware commands.
+it appears in 'abc auth context show' and other identity-aware commands.
 
 If the cluster is unreachable, the cached identity is shown instead (with a
 warning).`,
