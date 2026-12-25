@@ -4,7 +4,7 @@ All notable changes to `abc-cluster-cli` are documented here. Format loosely fol
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions before v0.1.40 are
 not individually documented — see `git tag` for the full history.
 
-## Unreleased
+## v0.1.86 — 2026-12-25
 - `abc report storage [s3-uri]`: what the files in cluster storage cost each
   month, by kind (work dirs, results, cache), by user, and the largest folders.
 - `abc pipeline run <pipeline> --estimate`: what up to five earlier runs of the
