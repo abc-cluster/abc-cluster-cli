@@ -4,8 +4,7 @@
 //
 // Lifecycle: started at the END of `abc pipeline run` / `abc job run` /
 // `abc module run` AFTER auto-attach has inserted the runs row. Polls every
-// PollInterval (default 5s) up to MaxDuration (default 24h). Holds its own
-// DB handle so it does not block the caller's `db.Close()`. Best-effort —
+// PollInterval (default 5s) up to MaxDuration (default 24h). Best-effort —
 // if the CLI process exits before completion, the run row remains in
 // `status='running'` (visible to a future `abc accounting report
 // --include-incomplete`).
@@ -18,10 +17,12 @@ import (
 	"io"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/abc-cluster/abc-cluster-cli/cmd/utils"
 	"github.com/abc-cluster/abc-cluster-cli/internal/state"
+	"golang.org/x/sync/errgroup"
 )
 
 // Defaults per spec §E + OQ-6.
@@ -45,7 +46,7 @@ type WatchTarget struct {
 
 // Watch spawns a background goroutine that polls Nomad for the given target
 // and writes back to runs on completion. It returns immediately. The
-// goroutine opens its own DB handle and Nomad client; the caller may
+// goroutine uses the shared DB handle and its own Nomad client; the caller may
 // continue (and exit) without affecting correctness — early CLI exit just
 // leaves the run row at status='running' (best-effort, per spec OQ-6).
 //
@@ -76,17 +77,22 @@ func Watch(addr, token, region string, target WatchTarget, cfg Config, logTo io.
 		if err := state.UpdateRunJobID(context.Background(), db, target.RunID, target.JobID); err != nil && logTo != nil {
 			fmt.Fprintf(logTo, "[abc] run-watcher: UpdateRunJobID: %v\n", err)
 		}
-		db.Close()
+		// Not closed: state.Open hands out one shared handle per process, and
+		// the goroutine below and the caller still need it.
 	}
 
 	go run(addr, token, region, target, cfg, logTo)
 }
 
-// ReconcileStuckRuns queries the local state DB for runs that are still at
+// ReconcileStuckRuns queries the local state DB for runs of one context (each
+// context may be a different cluster) that are still at
 // status='running' with a nomad_job_id set and submitted more than minAge ago,
 // polls Nomad for each, and writes back completion data. It is called at the
 // start of accounting/emissions reports to catch runs whose background watcher
 // goroutine died before completion (e.g. CLI was killed mid-run).
+//
+// A run whose job Nomad no longer has is closed as status='unknown', so that it
+// is not asked about on every later call.
 //
 // Returns the number of runs successfully reconciled. Errors are logged to
 // logTo (non-fatal: the report continues with whatever data is available).
@@ -96,7 +102,7 @@ func Watch(addr, token, region string, target WatchTarget, cfg Config, logTo io.
 // row's namespace is "", reconcile uses the fallback — typically the
 // active context's Nomad namespace — instead of letting the Nomad
 // client default to "default" and 404.
-func ReconcileStuckRuns(ctx context.Context, nomadAddr, token, region string, minAge time.Duration, logTo io.Writer, fallbackNamespace ...string) int {
+func ReconcileStuckRuns(ctx context.Context, nomadAddr, token, region, contextName string, minAge time.Duration, logTo io.Writer, fallbackNamespace ...string) int {
 	if nomadAddr == "" {
 		return 0
 	}
@@ -119,9 +125,10 @@ func ReconcileStuckRuns(ctx context.Context, nomadAddr, token, region string, mi
 		SELECT run_id, nomad_job_id, namespace
 		FROM runs
 		WHERE status = 'running'
+		  AND context_name = ?
 		  AND completed_at IS NULL
 		  AND nomad_job_id IS NOT NULL
-		  AND submitted_at < ?`, cutoff)
+		  AND submitted_at < ?`, contextName, cutoff)
 	if err != nil {
 		if logTo != nil {
 			fmt.Fprintf(logTo, "[abc] reconcile: query stuck runs: %v\n", err)
@@ -131,9 +138,9 @@ func ReconcileStuckRuns(ctx context.Context, nomadAddr, token, region string, mi
 	defer rows.Close()
 
 	type stuckRun struct {
-		runID    string
-		jobID    string
-		ns       string
+		runID string
+		jobID string
+		ns    string
 	}
 	var stuck []stuckRun
 	for rows.Next() {
@@ -159,21 +166,40 @@ func ReconcileStuckRuns(ctx context.Context, nomadAddr, token, region string, mi
 	}
 
 	nc := utils.NewNomadClient(nomadAddr, token, region)
-	reconciled := 0
+	// A few at a time: a first report can have a hundred runs to ask about.
+	var reconciled atomic.Int64
+	var g errgroup.Group
+	g.SetLimit(4)
 	for _, r := range stuck {
-		ns := r.ns
-		if ns == "" {
-			ns = fallbackNS
-		}
-		target := WatchTarget{RunID: r.runID, JobID: r.jobID, Namespace: ns}
-		if final, ok := pollOnce(ctx, db, nc, target, logTo); ok {
-			if logTo != nil {
-				fmt.Fprintf(logTo, "[abc] reconcile: run %s completed → %s\n", r.runID, final)
+		g.Go(func() error {
+			ns := r.ns
+			if ns == "" {
+				ns = fallbackNS
 			}
-			reconciled++
-		}
+			target := WatchTarget{RunID: r.runID, JobID: r.jobID, Namespace: ns}
+			if final, ok := pollOnce(ctx, db, nc, target, logTo); ok {
+				if logTo != nil {
+					fmt.Fprintf(logTo, "[abc] reconcile: run %s completed → %s\n", r.runID, final)
+				}
+				reconciled.Add(1)
+			} else if r.ns != "" && jobForgotten(ctx, nc, r.jobID, r.ns) {
+				// Only with the run's own namespace: a guessed one proves nothing.
+				if err := state.MarkRunUnknown(ctx, db, r.runID, "job no longer in Nomad"); err == nil {
+					reconciled.Add(1)
+				}
+			}
+			return nil
+		})
 	}
-	return reconciled
+	_ = g.Wait()
+	return int(reconciled.Load())
+}
+
+// jobForgotten reports whether Nomad answered that it has no such job. Any
+// other failure (network, permissions) is not evidence.
+func jobForgotten(ctx context.Context, nc *utils.NomadClient, jobID, ns string) bool {
+	_, err := nc.GetJob(ctx, jobID, ns)
+	return err != nil && strings.Contains(err.Error(), "nomad API 404")
 }
 
 // TerminalResult reports the outcome of WaitTerminal.
@@ -273,7 +299,7 @@ func terminalOnce(ctx context.Context, nc *utils.NomadClient, t WatchTarget) (Te
 }
 
 func run(addr, token, region string, t WatchTarget, cfg Config, logTo io.Writer) {
-	// Independent DB handle so the caller can Close their own.
+	// The process-wide handle; see Watch for why it is not closed.
 	db, err := state.Open()
 	if err != nil {
 		if logTo != nil {
@@ -281,7 +307,6 @@ func run(addr, token, region string, t WatchTarget, cfg Config, logTo io.Writer)
 		}
 		return
 	}
-	defer db.Close()
 
 	nc := utils.NewNomadClient(addr, token, region)
 
@@ -405,6 +430,7 @@ func pollOnce(ctx context.Context, db *sql.DB, nc *utils.NomadClient, t WatchTar
 	walltimeHours := float64(walltimeSec) / 3600.0
 	cpuHours := 0.0
 	memGBHours := 0.0
+	correctHeadCores(ctx, db, nc, t.RunID, chosen.NodeID)
 	{
 		var cpuReq, memReq sql.NullFloat64
 		_ = db.QueryRowContext(ctx,
@@ -425,6 +451,7 @@ func pollOnce(ctx context.Context, db *sql.DB, nc *utils.NomadClient, t WatchTar
 		if logTo != nil {
 			fmt.Fprintf(logTo, "[abc] run-watcher: CompleteRun: %v\n", err)
 		}
+		return "", false
 	}
 	// pending_seconds = first-task StartedAt - runs.submitted_at.
 	// Best-effort, per spec abc-report.md §B: if either timestamp is
@@ -450,4 +477,26 @@ func pollOnce(ctx context.Context, db *sql.DB, nc *utils.NomadClient, t WatchTar
 		}
 	}
 	return status, true
+}
+
+// correctHeadCores restates a pipeline head's CPU request in cores of the node
+// it ran on. The request is in MHz and is stored at submit time as if a core
+// were 1000 MHz; on a 3500 MHz node that is 3.5 times too many. Left as it is
+// when the caller may not read the node.
+func correctHeadCores(ctx context.Context, db *sql.DB, nc *utils.NomadClient, runID, nodeID string) {
+	if nodeID == "" {
+		return
+	}
+	var isPipeline bool
+	if err := db.QueryRowContext(ctx, `SELECT verb = 'pipeline' FROM runs WHERE run_id = ?`, runID).Scan(&isPipeline); err != nil || !isPipeline {
+		return
+	}
+	node, err := nc.GetNode(ctx, nodeID)
+	if err != nil {
+		return
+	}
+	if mhz := node.MHzPerCore(); mhz > 0 {
+		_, _ = db.ExecContext(ctx,
+			`UPDATE runs SET cpu_request = cpu_request * 1000.0 / ? WHERE run_id = ? AND status = 'running'`, mhz, runID)
+	}
 }

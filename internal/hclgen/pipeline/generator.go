@@ -1311,6 +1311,10 @@ func buildEntrypoint(spec Spec) string {
 	}
 	sb.WriteString("\n")
 	sb.WriteString(headOOMEpilogue)
+	if isS3URI(spec.WorkDir) && usesAbcTools(spec) {
+		sb.WriteString(usagePublisher(spec))
+	}
+	sb.WriteString("exit \"$_abc_rc\"\n")
 	return sb.String()
 }
 
@@ -1384,8 +1388,33 @@ elif [ "$_abc_rc" -ne 0 ] && grep -qF 'java.lang.OutOfMemoryError' .nextflow.log
   echo "[head]        Rerun with a larger head, e.g. abc pipeline run ... --memory ${_abc_bigger}" >&2
   echo "Java heap exhausted under the ${_abc_limit} MB limit, $(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$_abc_oom_marker" 2>/dev/null || true
 fi
-exit "$_abc_rc"
 `
+
+// usagePublisher copies this attempt's Nextflow trace to a fixed place in the
+// work dir, where `abc report runs` counts the worker tasks from it. The trace
+// itself stays wherever the pipeline put it: Nextflow logs that path, and the
+// line it logs is the only place it can be learned, since -with-trace or an
+// enforced trace.file would take the file away from the pipeline's own output.
+//
+// Nothing here may change the head's exit status or hold it up for long.
+func usagePublisher(spec Spec) string {
+	s5cmd := `s5cmd --endpoint-url "${NF_MINIO_ENDPOINT:-}"`
+	if spec.S5cmdSkipTLS {
+		s5cmd += " --no-verify-ssl"
+	}
+	return `_abc_publish_usage() {
+  _abc_trace="$(sed -n 's/^.* -- trace file: //p' .nextflow.log | tail -n 1)"
+  case "$_abc_trace" in
+    "") return 0 ;;
+    s3://*) timeout 60 ` + s5cmd + ` cat "$_abc_trace" > .abc-usage.txt ;;
+    *) cp "$_abc_trace" .abc-usage.txt ;;
+  esac || return 1
+  sed -n 's/^.*WorkflowStats\[succeededCount=\([0-9]*\); failedCount=\([0-9]*\);.*$/#abc-stats succeeded=\1 failed=\2/p' .nextflow.log | tail -n 1 >> .abc-usage.txt
+  timeout 60 ` + s5cmd + ` cp .abc-usage.txt "` + strings.TrimRight(spec.WorkDir, "/") + `/.abc/usage/${NOMAD_JOB_ID}/$(date +%s).txt" >/dev/null
+}
+_abc_publish_usage || echo "[head] note: could not save the task trace; abc report will not show this run's worker usage" >&2
+`
+}
 
 // isEnforcedPluginID reports whether a plugin id is one abc owns. These are the
 // executor and its work-dir provider: without them the run has no way to reach
@@ -1464,6 +1493,16 @@ func buildOverridableDefaults(spec Spec) string {
 		sb.WriteString(strings.Join(plugins, "\n"))
 		sb.WriteString("\n}\n\n")
 	}
+
+	// Lets abc count what the tasks reserved and used. The first 14 fields are
+	// Nextflow's own default list, in its order. trace.file is left alone, so a
+	// pipeline that writes a trace keeps it where it was.
+	sb.WriteString(`trace {
+  enabled = true
+  fields  = "task_id,hash,native_id,name,status,exit,submit,duration,realtime,%cpu,peak_rss,peak_vmem,rchar,wchar,start,complete,cpus,memory"
+}
+
+`)
 
 	sb.WriteString(`process {
   errorStrategy = "retry"

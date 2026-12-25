@@ -125,7 +125,7 @@ func TestRenderRunsText_PipelineFootnote(t *testing.T) {
 		t.Fatalf("RenderRunsText: %v", err)
 	}
 	out := sb.String()
-	if !strings.Contains(out, "Pipeline cost/emissions are pending") {
+	if !strings.Contains(out, "(—) Not counted.") {
 		t.Errorf("missing pipeline-pending footnote in mixed output:\n%s", out)
 	}
 	// Pipeline cell renders as em-dash.
@@ -138,7 +138,7 @@ func TestRenderRunsText_PipelineFootnote(t *testing.T) {
 	if err := RenderRunsText(&sb, []RunRow{jobRow}, RunsTextOptions{}); err != nil {
 		t.Fatalf("RenderRunsText (jobs-only): %v", err)
 	}
-	if strings.Contains(sb.String(), "Pipeline cost/emissions are pending") {
+	if strings.Contains(sb.String(), "(—) Not counted.") {
 		t.Errorf("jobs-only output should NOT carry the pipeline footnote:\n%s", sb.String())
 	}
 }
@@ -171,5 +171,52 @@ func updateVerbAndWorkload(t *testing.T, db *sql.DB, runID, verb, workloadRef st
 		`UPDATE runs SET verb = ?, workload_ref = ? WHERE run_id = ?`,
 		verb, workloadRef, runID); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestRunsReport_CountedPipelines(t *testing.T) {
+	db := openFixtureDB(t)
+	for id, set := range map[string]string{
+		"full":    `usage_source='trace', tasks_total=636, tasks_counted=636, tasks_measured=636, worker_cpu_hours=194, worker_cpu_hours_used=84`,
+		"partial": `usage_source='trace', tasks_total=10, tasks_counted=7, tasks_measured=7, worker_cpu_hours=5`,
+		"none":    `usage_source='none'`,
+	} {
+		insertRun(t, db, id, "completed", 1700000000, 1700003600, 3600, 200, func(r *runRow) { r.cpuRequest = 1 })
+		if _, err := db.Exec(`UPDATE runs SET workload_ref=?, `+set+` WHERE run_id=?`, id, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	res, err := QueryRuns(context.Background(), db, RunsQuery{ContextName: "ctx", Until: time.Unix(2000000000, 0)}, acct.ZADefaults())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b strings.Builder
+	if err := RenderRunsText(&b, res.Rows, RunsTextOptions{Total: res.Total}); err != nil {
+		t.Fatal(err)
+	}
+	line := func(id string) string {
+		for _, l := range strings.Split(b.String(), "\n") {
+			if strings.Contains(l, " "+id+" ") {
+				return l
+			}
+		}
+		t.Fatalf("no row for %s in\n%s", id, b.String())
+		return ""
+	}
+	if l := line("full"); !strings.Contains(l, "636/636") || strings.ContainsAny(l, "≥—") {
+		t.Errorf("full: %s", l)
+	}
+	if l := line("partial"); !strings.Contains(l, "7/10") || !strings.Contains(l, "≥") {
+		t.Errorf("partial: %s", l)
+	}
+	if l := line("none"); !strings.Contains(l, "—") {
+		t.Errorf("none: %s", l)
+	}
+	b.Reset()
+	if err := RenderRunsText(&b, res.Rows, RunsTextOptions{Full: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), "636 of 636 tasks counted") || !strings.Contains(b.String(), "194.00 reserved, 84.00 used") {
+		t.Errorf("--full lacks the worker block:\n%s", b.String())
 	}
 }

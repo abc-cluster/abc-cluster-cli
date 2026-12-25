@@ -98,6 +98,9 @@ type Row struct {
 	ScratchGbHours   float64 `json:"scratch_gb_hours"`
 	WalltimeHours    float64 `json:"walltime_hours"`
 	Runs             int64   `json:"runs"`
+	// Uncounted is how many of Runs are pipelines whose worker tasks were not
+	// counted; they contribute their head job alone, so Total is too low.
+	Uncounted int64 `json:"pipelines_uncounted"`
 }
 
 // Report is the full computed result: header + rows + effective rate card.
@@ -158,7 +161,8 @@ func Aggregate(ctx context.Context, db *sql.DB, opts ReportOptions, card RateCar
 		       COALESCE(SUM(CAST(gpu_count AS REAL) * (CAST(walltime_seconds AS REAL) / 3600.0)), 0) AS gpu_hours,
 		       COALESCE(SUM(CAST(scratch_gb AS REAL) * (CAST(walltime_seconds AS REAL) / 3600.0)), 0) AS scratch_gb_hours,
 		       COALESCE(SUM(CAST(walltime_seconds AS REAL) / 3600.0), 0) AS walltime_hours,
-		       COUNT(*) AS runs
+		       COUNT(*) AS runs,
+		       COALESCE(SUM(verb = 'pipeline' AND COALESCE(usage_source,'') <> 'trace'), 0) AS uncounted
 		FROM runs
 		WHERE context_name = ?
 		  AND submitted_at >= ?
@@ -183,7 +187,7 @@ func Aggregate(ctx context.Context, db *sql.DB, opts ReportOptions, card RateCar
 	for rows.Next() {
 		var r Row
 		var gc sql.NullString
-		if err := rows.Scan(&gc, &r.CpuHours, &r.MemoryGbHours, &r.GpuHours, &r.ScratchGbHours, &r.WalltimeHours, &r.Runs); err != nil {
+		if err := rows.Scan(&gc, &r.CpuHours, &r.MemoryGbHours, &r.GpuHours, &r.ScratchGbHours, &r.WalltimeHours, &r.Runs, &r.Uncounted); err != nil {
 			return rep, err
 		}
 		if !gc.Valid || gc.String == "" {
@@ -309,6 +313,13 @@ func renderTable(w io.Writer, rep Report, opts ReportOptions) error {
 	} else if len(rep.Rows) == 1 {
 		// Single namespace — still show Total so the line is always present.
 		fmt.Fprintf(w, "%-28s %.2f\n", "Total (estimated)", grandTotal)
+	}
+	var uncounted int64
+	for _, r := range rep.Rows {
+		uncounted += r.Uncounted
+	}
+	if uncounted > 0 {
+		fmt.Fprintf(w, "\nToo low: %d pipeline run(s) count their head job only, not their tasks.\n", uncounted)
 	}
 	verbosity := opts.RateSource
 	if verbosity == "" {

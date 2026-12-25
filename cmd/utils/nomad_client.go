@@ -16,6 +16,7 @@ import (
 	"net/url"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -547,6 +548,17 @@ type NomadNode struct {
 	ReservedResources     *NomadNodeResource               `json:"ReservedResources"`
 	Drivers               map[string]NomadDriverInfo       `json:"Drivers"`
 	HostVolumes           map[string]NomadHostVolumeConfig `json:"HostVolumes"`
+}
+
+// MHzPerCore is the clock speed Nomad counts one core of this node as, or 0
+// when the node does not say.
+func (n *NomadNode) MHzPerCore() float64 {
+	total, _ := strconv.ParseFloat(n.Attributes["cpu.totalcompute"], 64)
+	cores, _ := strconv.ParseFloat(n.Attributes["cpu.numcores"], 64)
+	if total <= 0 || cores <= 0 {
+		return 0
+	}
+	return total / cores
 }
 
 // NomadDriverInfo is a simplified driver status entry.

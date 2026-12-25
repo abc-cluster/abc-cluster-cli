@@ -743,18 +743,18 @@ func runPipeline(cmd *cobra.Command, args []string) error {
 		WorkDirSource: workDirSource,
 		OutDirSource:  outDirSource,
 	}
-	if err := submitAndWatch(cmd.Context(), cmd, nc, spec, hcl, bannerCtx); err != nil {
-		return err
-	}
 	// Spawn the run-watcher to write back completion fields. spec §E + OQ-6.
 	// Best-effort: if the CLI exits before the alloc terminates, the row
-	// stays at status='running'. Watcher uses its own DB handle.
+	// stays at status='running' until a report asks Nomad again. It is started
+	// before submitting because it also records the job ID: with --wait the call
+	// below returns only when the run ends, and an interrupted wait would leave a
+	// row no report could ever complete.
 	if runID != "" {
 		runner.Watch(nomadAddr, nomadToken, "",
 			runner.WatchTarget{RunID: runID, JobID: spec.Name, Namespace: spec.Namespace},
 			runner.Config{}, cmd.ErrOrStderr())
 	}
-	return nil
+	return submitAndWatch(cmd.Context(), cmd, nc, spec, hcl, bannerCtx)
 }
 
 // resolveSubmissionSource picks the right submission_source value for this
@@ -1008,7 +1008,7 @@ func submitAndWatch(ctx context.Context, cmd *cobra.Command, nc *utils.NomadClie
 			w = out
 		}
 		timeout, _ := cmd.Flags().GetDuration("timeout")
-		if err := utils.WatchJobLogs(ctx, nc, jobName, spec.Namespace, w, watchDelay, timeout); err != nil {
+		if err := utils.WatchJobLogsForTask(ctx, nc, jobName, spec.Namespace, "nextflow", w, watchDelay, timeout); err != nil {
 			return err
 		}
 		return nil

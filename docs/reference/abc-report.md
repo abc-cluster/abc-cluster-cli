@@ -193,23 +193,25 @@ abc report runs --no-reconcile        # skip the Nomad re-probe (faster offline)
 $ abc report runs --since=30m
 Runs · 2026-05-27 → 2026-05-27
 ────────────────────────────────────────────────────────────────────────────
-TIME (UTC)        VERB      WORKLOAD              CPU·hr    COST(R)   CO₂e (kg)  STATUS
-2026-05-27 13:30  job       cpu-burn.sh             0.33       0.17        0.01  completed
-2026-05-27 13:25  job       timed-30.sh             0.01       0.00        0.00  completed
-2026-05-27 13:30  pipeline  nextflow-io/hello       0.02          —           —  completed
-
-(—) Pipeline cost/emissions are pending: the head-orchestrator's
-    resources alone undercount the real pipeline by 10-100×, so the
-    numbers are intentionally blank until the per-task cache aggregator
-    ships. Job rows are computed directly from Nomad alloc resources
-    and are honest.
+TIME (UTC)        VERB      WORKLOAD               TASKS   CPU·hr    COST(R)   CO₂e (kg)  STATUS
+2026-05-27 13:30  job       cpu-burn.sh                     0.33       0.17        0.01  completed
+2026-05-27 13:25  job       timed-30.sh                     0.01       0.00        0.00  completed
+2026-05-27 13:30  pipeline  nextflow-io/hello        4/4     0.01       0.01        0.00  completed
 ```
 
-**Jobs are honest; pipelines are head-only today.** A job is a single
-Nomad alloc — the watcher reads its resources and the cost is accurate.
-A pipeline is a head orchestrator that dispatches many worker jobs the
-watcher doesn't yet sum, so pipeline cost/emissions cells render `—`
-until the Nextflow-cache aggregator lands. `--full` adds a per-row
+Hours and cost are for what was **reserved**. For a pipeline that is the head
+job plus its worker tasks, counted from the run's Nextflow trace: abc turns the
+trace on (a pipeline's own `trace` settings win) and keeps a copy under
+`<work dir>/.abc/usage/`. This needs a work dir on object storage and a run
+submitted by a version of `abc` that keeps the copy.
+
+| Mark | Meaning |
+|---|---|
+| `4/4` under TASKS | tasks counted, of tasks run. Tasks reused through `--resume` are left out: an earlier run paid for them |
+| `≥` | some tasks have no recorded cores, memory or run time, so the real figure is higher |
+| `—` | not counted: still running, no trace, or the job is gone from Nomad (status `unknown`) |
+
+`--full` adds what the workers used of what they reserved, in a per-row
 vertical block surfacing `run_id`, `nomad_job_id`, `namespace`,
 `exit_code`, `exit_reason`, project / investigation attachments, and
 (for pipelines) `workdir_root` — useful for tracing a row to its Nomad

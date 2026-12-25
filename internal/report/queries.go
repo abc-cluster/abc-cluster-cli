@@ -623,13 +623,16 @@ func querySubmissionSource(ctx context.Context, db *sql.DB, opts QueryOptions) M
 	return MetricResult{ID: "submission_source", Value: counts, Computable: true}
 }
 
-// queryResourceFit: avg(min(cpu_hours/walltime_hours/cpu_request,1)) —
+// queryResourceFit: for pipelines whose workers were counted, CPU used / CPU
+// reserved; otherwise avg(min(cpu_hours/walltime_hours/cpu_request,1)) —
 // how close did the alloc consume to what was requested. 1.0 is perfect
 // fit; lower means over-requested. Skips rows without cpu_request set.
 func queryResourceFit(ctx context.Context, db *sql.DB, opts QueryOptions) MetricResult {
 	whereRuns, argsRuns := runWindowClause(opts)
 	q := fmt.Sprintf(`
-		SELECT cpu_hours, walltime_seconds, cpu_request
+		SELECT cpu_hours, walltime_seconds, cpu_request,
+		       CASE WHEN tasks_measured = tasks_total THEN worker_cpu_hours_used / NULLIF(worker_cpu_hours, 0) END,
+		       usage_source = 'trace'
 		FROM runs WHERE %s AND cpu_request IS NOT NULL AND walltime_seconds > 0`, whereRuns)
 	rows, err := db.QueryContext(ctx, q, argsRuns...)
 	if err != nil {
@@ -646,7 +649,9 @@ func queryResourceFit(ctx context.Context, db *sql.DB, opts QueryOptions) Metric
 		var cpuH sql.NullFloat64
 		var wallSec sql.NullInt64
 		var cpuReq sql.NullFloat64
-		if err := rows.Scan(&cpuH, &wallSec, &cpuReq); err != nil {
+		var workerFit sql.NullFloat64
+		var counted sql.NullBool
+		if err := rows.Scan(&cpuH, &wallSec, &cpuReq, &workerFit, &counted); err != nil {
 			return MetricResult{ID: "resource_fit", Computable: false, Reason: err.Error()}
 		}
 		if !cpuH.Valid || !wallSec.Valid || !cpuReq.Valid || wallSec.Int64 <= 0 || cpuReq.Float64 <= 0 {
@@ -654,6 +659,12 @@ func queryResourceFit(ctx context.Context, db *sql.DB, opts QueryOptions) Metric
 		}
 		consumedCores := cpuH.Float64 / (float64(wallSec.Int64) / 3600.0)
 		fit := consumedCores / cpuReq.Float64
+		if counted.Bool {
+			if !workerFit.Valid {
+				continue // cpu_hours includes workers, cpu_request only the head
+			}
+			fit = workerFit.Float64
+		}
 		if fit > 1 {
 			fit = 1
 		}

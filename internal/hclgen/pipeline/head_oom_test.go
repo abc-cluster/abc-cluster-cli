@@ -93,7 +93,7 @@ func TestHeadEntrypoint_TeeIsDrainedOnEveryExit(t *testing.T) {
 func runHeadAttempt(t *testing.T, dir, logLine string, rc int) (int, string) {
 	t.Helper()
 	stub := "printf '%s\\n' " + "'" + logLine + "'" + " > .nextflow.log; (exit " + strconv.Itoa(rc) + ")"
-	script := "set -euo pipefail\ncd " + dir + "\n" + headOOMPreamble + "set +e\n" + stub + "\n" + headOOMEpilogue
+	script := "set -euo pipefail\ncd " + dir + "\n" + headOOMPreamble + "set +e\n" + stub + "\n" + headOOMEpilogue + "exit \"$_abc_rc\"\n"
 	cmd := exec.Command("bash", "-c", script)
 	cmd.Env = append(os.Environ(), "NOMAD_ALLOC_DIR="+dir, "NOMAD_MEMORY_LIMIT=512")
 	out, err := cmd.CombinedOutput()
@@ -148,5 +148,69 @@ func TestHeadEntrypoint_OrdinaryFailureIsNotTreatedAsOOM(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".abc-head-oom-killed")); err == nil {
 		t.Error("marker written for an ordinary failure")
+	}
+}
+
+// The head copies the task trace to a fixed place for `abc report runs`. Run
+// the real script fragment against a real .nextflow.log line and a fake s5cmd.
+func TestHeadEntrypoint_PublishesTaskTrace(t *testing.T) {
+	spec := Spec{WorkDir: "s3://b/wd/", S5cmdSkipTLS: true, Plugins: []PluginRef{{ID: "nf-nomad-s5cmd"}}, Repository: "r"}
+	ep := buildEntrypoint(spec)
+	if !strings.HasSuffix(ep, "exit \"$_abc_rc\"\n") {
+		t.Fatal("the head must still exit with Nextflow's own status")
+	}
+	if strings.Contains(buildEntrypoint(Spec{WorkDir: "/nxf-work/x", Repository: "r"}), "_abc_publish_usage") {
+		t.Error("a work dir that is not on S3 has nowhere to publish to")
+	}
+
+	const log = `Dec-25 16:38:04.839 [main] DEBUG nextflow.trace.TraceFileObserver - Workflow started -- trace file: %TRACE%
+Dec-25 16:38:13.108 [main] DEBUG n.trace.WorkflowStatsObserver - Workflow completed > WorkflowStats[succeededCount=2; failedCount=1; ignoredCount=1; cachedCount=2; pendingCount=0; ]
+`
+	for name, tc := range map[string]struct{ log, s5cmd, want string }{
+		"local trace": {strings.Replace(log, "%TRACE%", "own/trace.txt", 1), "ok", "row\n#abc-stats succeeded=2 failed=1\n"},
+		"S3 trace":    {strings.Replace(log, "%TRACE%", "s3://b/out/trace.txt", 1), "ok", "from-s3\n#abc-stats succeeded=2 failed=1\n"},
+		"no trace":    {"nothing\n", "ok", ""},
+		"store down":  {strings.Replace(log, "%TRACE%", "own/trace.txt", 1), "down", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			write := func(p, body string, mode os.FileMode) {
+				p = filepath.Join(dir, p)
+				if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(p, []byte(body), mode); err != nil {
+					t.Fatal(err)
+				}
+			}
+			write(".nextflow.log", tc.log, 0o644)
+			write("own/trace.txt", "row\n", 0o644)
+			write("bin/timeout", "#!/bin/sh\nshift; exec \"$@\"\n", 0o755)
+			fake := "#!/bin/sh\necho \"$@\" >> calls\ncase \"$*\" in *\" cat \"*) echo from-s3 ;; *\" cp \"*) cp .abc-usage.txt published ;; esac\n"
+			if tc.s5cmd == "down" {
+				fake = "#!/bin/sh\nexit 1\n"
+			}
+			write("bin/s5cmd", fake, 0o755)
+			cmd := exec.Command("bash", "-c", "set -euo pipefail\n_abc_rc=7\n"+usagePublisher(spec)+"exit \"$_abc_rc\"\n")
+			cmd.Dir = dir
+			cmd.Env = append(os.Environ(), "PATH="+filepath.Join(dir, "bin")+":"+os.Getenv("PATH"),
+				"NOMAD_JOB_ID=head-1", "NF_MINIO_ENDPOINT=https://m")
+			out, _ := cmd.CombinedOutput()
+			if rc := cmd.ProcessState.ExitCode(); rc != 7 {
+				t.Errorf("exit status %d, want Nextflow's own 7\n%s", rc, out)
+			}
+			got, _ := os.ReadFile(filepath.Join(dir, "published"))
+			if string(got) != tc.want {
+				t.Errorf("published %q, want %q\n%s", got, tc.want, out)
+			}
+			if tc.want != "" {
+				calls, _ := os.ReadFile(filepath.Join(dir, "calls"))
+				for _, want := range []string{"--endpoint-url https://m --no-verify-ssl cp", "s3://b/wd/.abc/usage/head-1/"} {
+					if !strings.Contains(string(calls), want) {
+						t.Errorf("s5cmd calls missing %q:\n%s", want, calls)
+					}
+				}
+			}
+		})
 	}
 }

@@ -1,10 +1,10 @@
 // runs.go — `abc report runs` subverb.
 //
-// Per-run cost + emissions table. Reads from local.db, no network.
+// Per-run cost + emissions table from local.db. Unless --no-reconcile is
+// given it first completes that data: finished runs from Nomad, and the
+// worker tasks of pipelines from the trace in their work dir.
 // Default window: --since=30d, --limit=20. Jobs lead pipelines in the
-// sort order; pipeline cost/CO₂e cells render "—" with a footnote
-// (head-orchestrator-only resources would mislead by 10-100× — the
-// cache aggregator that fixes this is on the Khan roadmap).
+// sort order.
 //
 // Spec rationale: brainstorms/abc-report-use-cases/2026-05-27-… §R2.
 
@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/abc-cluster/abc-cluster-cli/cmd/pipeline"
 	cfg "github.com/abc-cluster/abc-cluster-cli/internal/config"
 	rep "github.com/abc-cluster/abc-cluster-cli/internal/report"
 	"github.com/abc-cluster/abc-cluster-cli/internal/runner"
@@ -27,21 +28,22 @@ import (
 func newRunsCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "runs",
-		Short: "Per-run cost + emissions (jobs first; pipelines pending cache aggregator)",
+		Short: "Per-run cost + emissions (jobs first)",
 		Long: `Show one row per submitted job/pipeline with its cost and emissions
-estimate. Read entirely from ~/.abc/local.db — no network calls.
+estimate, from ~/.abc/db/local.db. Runs that have finished since the
+last report are first looked up in Nomad, and the worker tasks of
+finished pipelines are counted from the Nextflow trace in their work
+dir on object storage; --no-reconcile skips both.
 
 Sort order is jobs first (most recent first within), then pipelines.
 The default window is the last 30 days and the default limit is 20
 rows; widen with --since, --until, --limit. At thousands-of-rows
 scale, prefer narrowing the window over raising the limit.
 
-Pipeline rows render "—" for cost/CO₂e: the local DB carries the
-pipeline-head orchestrator's resources only, which undercounts the
-actual pipeline by 10-100×. Job rows are computed directly from the
-single-alloc Nomad resources and are honest. The cache aggregator
-that will populate pipeline cost across resumes is on the Khan
-roadmap (brainstorm: brainstorms/abc-report-use-cases/2026-05-27-…).
+Hours and cost are for what was reserved. TASKS shows how many of a
+pipeline's tasks were counted. "≥" marks a run counted in part, so the
+real figure is higher; "—" a run that could not be counted. --full
+adds what the tasks used of what they reserved.
 
 Examples:
   abc report runs                       # last 30d, 20 rows, jobs first
@@ -88,9 +90,12 @@ func runReportRuns(cmd *cobra.Command, _ []string) error {
 	if !boolFlag(cmd, "no-reconcile") {
 		nomadAddr, nomadToken, region, fallbackNS := activeContextNomad(contextName)
 		if nomadAddr != "" {
-			n := runner.ReconcileStuckRuns(cmd.Context(), nomadAddr, nomadToken, region, 30*time.Second, cmd.ErrOrStderr(), fallbackNS)
+			n := runner.ReconcileStuckRuns(cmd.Context(), nomadAddr, nomadToken, region, contextName, 30*time.Second, cmd.ErrOrStderr(), fallbackNS)
 			if n > 0 {
 				fmt.Fprintf(cmd.ErrOrStderr(), "[abc] reconciled %d stuck run(s) from Nomad\n", n)
+			}
+			if n := pipeline.CollectUsage(cmd.Context(), db, contextName, cmd.ErrOrStderr()); n > 0 {
+				fmt.Fprintf(cmd.ErrOrStderr(), "[abc] counted worker usage of %d pipeline run(s)\n", n)
 			}
 		}
 	}
@@ -143,6 +148,8 @@ func emitRunsJSON(cmd *cobra.Command, res rep.RunsResult, since, until time.Time
 		CostZAR         *float64  `json:"cost_zar,omitempty"`
 		EmissionsKgCO2e *float64  `json:"emissions_kg_co2e,omitempty"`
 		CostPending     bool      `json:"cost_pending"`
+		// Worker tasks of a pipeline; absent when they were not counted.
+		Workers *rep.WorkerUsage `json:"workers,omitempty"`
 		// Forensic / tracing fields (always emitted in JSON; the
 		// columnar text view hides them, the --full text view shows
 		// them, but a JSON consumer always gets the same shape).
@@ -183,6 +190,7 @@ func emitRunsJSON(cmd *cobra.Command, res rep.RunsResult, since, until time.Time
 			MemGBHours:      r.MemGBHours,
 			WalltimeSec:     r.WalltimeSec,
 			CostPending:     r.CostPending,
+			Workers:         r.Workers,
 			ExitReason:      r.ExitReason,
 			ExitCode:        r.ExitCode,
 			NomadJobID:      r.NomadJobID,

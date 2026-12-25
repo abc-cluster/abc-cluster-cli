@@ -14,11 +14,11 @@
 //   • Job rows carry honest cost — the watcher reads the single-alloc
 //     resources at completion. CostPending is false; numbers are
 //     populated.
-//   • Pipeline rows carry only the head-orchestrator resources today
-//     (worker allocs aren't summed; the cache aggregator that will
-//     do that is on the Khan roadmap). For these rows the renderer
-//     sets CostPending=true and emits "—" in the cost / CO₂e cells
-//     so we never present an order-of-magnitude undercount as truth.
+//   • Pipeline rows are complete once their worker tasks have been counted
+//     from the Nextflow trace (Workers is set). Until then they hold the
+//     head job alone: CostPending=true and the renderer emits "—" in the
+//     cost / CO₂e cells, so we never present an order-of-magnitude
+//     undercount as truth.
 
 package report
 
@@ -50,10 +50,13 @@ type RunRow struct {
 	WalltimeSec     int64
 	// CostZAR / EmissionsKgCO2e are derived. CostPending=true when
 	// the underlying resource numbers are known to be incomplete
-	// (pipeline head-only today) — renderer should print "—" instead.
+	// (workers not counted, or the job is gone from Nomad) — renderer
+	// should print "—" instead.
 	CostZAR         float64
 	EmissionsKgCO2e float64
 	CostPending     bool
+	// Workers is nil for jobs and for pipelines that were not counted.
+	Workers *WorkerUsage
 
 	// Forensic fields (surfaced via --full) ───────────────────────
 	// Filled by the watcher / autoattach; "" / 0 for older rows or
@@ -68,6 +71,26 @@ type RunRow struct {
 	WorkdirRoot     string  // pipeline resume-key prefix (NULL → "")
 	ParamsJSON      string  // raw params blob captured at submit time
 }
+
+// WorkerUsage is what a pipeline's worker tasks reserved and used.
+type WorkerUsage struct {
+	TasksTotal    int64 `json:"tasks_total"`
+	TasksCounted  int64 `json:"tasks_counted"`  // cores, memory and time all known
+	TasksMeasured int64 `json:"tasks_measured"` // CPU actually used is known
+	TasksCached   int64 `json:"tasks_cached"`   // reused from an earlier run
+
+	CPUHours       float64 `json:"cpu_hours"`
+	CPUHoursUsed   float64 `json:"cpu_hours_used"`
+	MemGBHours     float64 `json:"memory_gb_hours"`
+	MemGBHoursPeak float64 `json:"memory_gb_hours_peak"`
+
+	ReadBytes    int64 `json:"process_read_bytes"` // process I/O, not network traffic
+	WrittenBytes int64 `json:"process_written_bytes"`
+}
+
+// Partial reports whether some tasks could not be counted, which makes the
+// run's hours and cost a lower limit.
+func (u *WorkerUsage) Partial() bool { return u != nil && u.TasksCounted < u.TasksTotal }
 
 // RunsQuery is the windowed/paged query for `abc report runs`.
 type RunsQuery struct {
@@ -125,7 +148,13 @@ func QueryRuns(ctx context.Context, db *sql.DB, q RunsQuery, card acct.RateCard)
 		       COALESCE(nomad_job_id,''), COALESCE(namespace,''),
 		       COALESCE(project_id,''), COALESCE(investigation_id,''),
 		       COALESCE(freeze_id,''), COALESCE(workdir_root,''),
-		       COALESCE(params_json,'')
+		       COALESCE(params_json,''),
+		       COALESCE(usage_source,'') = 'trace',
+		       COALESCE(tasks_total,0), COALESCE(tasks_counted,0),
+		       COALESCE(tasks_measured,0), COALESCE(tasks_cached,0),
+		       COALESCE(worker_cpu_hours,0), COALESCE(worker_cpu_hours_used,0),
+		       COALESCE(worker_mem_gb_hours,0), COALESCE(worker_mem_gb_hours_peak,0),
+		       COALESCE(worker_read_bytes,0), COALESCE(worker_written_bytes,0)
 		  FROM runs ` + whereSQL + `
 		 ORDER BY verb ASC, submitted_at DESC
 		 LIMIT ? OFFSET ?`
@@ -140,6 +169,8 @@ func QueryRuns(ctx context.Context, db *sql.DB, q RunsQuery, card acct.RateCard)
 		var r RunRow
 		var submittedAt int64
 		var completedAt sql.NullInt64
+		var counted bool
+		var u WorkerUsage
 		if err := rows.Scan(&r.RunID, &r.Verb, &r.WorkloadRef, &r.WorkloadVersion,
 			&r.Status, &submittedAt, &completedAt,
 			&r.CPUHours, &r.MemGBHours, &r.WalltimeSec,
@@ -147,7 +178,10 @@ func QueryRuns(ctx context.Context, db *sql.DB, q RunsQuery, card acct.RateCard)
 			&r.NomadJobID, &r.Namespace,
 			&r.ProjectID, &r.InvestigationID,
 			&r.FreezeID, &r.WorkdirRoot,
-			&r.ParamsJSON); err != nil {
+			&r.ParamsJSON, &counted,
+			&u.TasksTotal, &u.TasksCounted, &u.TasksMeasured, &u.TasksCached,
+			&u.CPUHours, &u.CPUHoursUsed, &u.MemGBHours, &u.MemGBHoursPeak,
+			&u.ReadBytes, &u.WrittenBytes); err != nil {
 			return RunsResult{}, err
 		}
 		r.SubmittedAt = time.Unix(submittedAt, 0).UTC()
@@ -156,11 +190,15 @@ func QueryRuns(ctx context.Context, db *sql.DB, q RunsQuery, card acct.RateCard)
 			r.CompletedAt = &t
 		}
 
-		// Derive cost + emissions. For pipelines we ONLY have head-
-		// orchestrator resources today; flagging CostPending tells
-		// the renderer to render "—" instead of a misleading number.
+		if counted {
+			r.Workers = &u
+		}
+
+		// Derive cost + emissions. Without its workers a pipeline row holds
+		// the head job alone, and a run Nomad has forgotten holds nothing;
+		// CostPending tells the renderer to print "—" instead.
 		r.CostZAR, r.EmissionsKgCO2e = deriveCostEmissions(r, card)
-		if r.Verb == "pipeline" {
+		if (r.Verb == "pipeline" && !counted) || r.Status == "unknown" {
 			r.CostPending = true
 		}
 		out = append(out, r)
