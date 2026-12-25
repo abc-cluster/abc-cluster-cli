@@ -156,7 +156,7 @@ func runEncrypt(cmd *cobra.Command, opts *encryptOptions) error {
 				if ctxErr != nil {
 					return inputError(
 						"cannot save crypt password without a saved context: %v\n"+
-							"Run abc auth login (or add a context) and abc context use <name>, then retry.", ctxErr)
+							"Run abc auth login (or add a context) and abc auth context use <name>, then retry.", ctxErr)
 				}
 				ctx.Crypt.Password = opts.cryptPassword
 				configChanged = true
@@ -175,7 +175,7 @@ func runEncrypt(cmd *cobra.Command, opts *encryptOptions) error {
 				if ctxErr != nil {
 					return inputError(
 						"cannot save crypt salt without a saved context: %v\n"+
-							"Run abc auth login (or add a context) and abc context use <name>, then retry.", ctxErr)
+							"Run abc auth login (or add a context) and abc auth context use <name>, then retry.", ctxErr)
 				}
 				ctx.Crypt.Salt = opts.cryptSalt
 				configChanged = true

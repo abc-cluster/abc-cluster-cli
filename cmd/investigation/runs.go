@@ -36,7 +36,7 @@ one investigation when they share a dataset/question.
 Examples:
   abc project investigation runs species-classification
   abc project investigation runs species-classification --by model
-  abc project inv runs species-classification --compare --by model
+  abc project investigation runs species-classification --compare --by model
 
 For costed (ZAR / kgCO2e) per-run figures, see ` + "`abc report runs`" + `.`,
 		Args: cobra.MaximumNArgs(1),

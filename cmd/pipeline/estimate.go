@@ -28,9 +28,15 @@ type pastRun struct {
 	workKnown, resultsKnown bool
 }
 
-func runEstimate(cmd *cobra.Command, repository string) error {
+// runEstimate prices the network from file sizes, because traffic itself is not
+// measured: every file in a work dir was sent to storage once, and the results
+// cross the institution's link each time someone downloads them.
+func runEstimate(cmd *cobra.Command, repository string, downloads int) error {
 	if strings.TrimSpace(repository) == "" {
 		return fmt.Errorf("--estimate needs a pipeline")
+	}
+	if downloads < 0 {
+		return fmt.Errorf("--downloads cannot be negative")
 	}
 	ctx, out := cmd.Context(), cmd.OutOrStdout()
 	contextName := state.ActiveContextName()
@@ -63,7 +69,7 @@ func runEstimate(cmd *cobra.Command, repository string) error {
 			}
 		}
 	}
-	renderEstimate(out, repository, runs, card)
+	renderEstimate(out, repository, runs, card, downloads)
 	return nil
 }
 
@@ -129,7 +135,7 @@ func standardOutDir(workDir string) string {
 	return derivedOutDir(parts[2], parts[3], parts[4], parts[6])
 }
 
-func renderEstimate(w io.Writer, repository string, runs []pastRun, card acct.RateCard) {
+func renderEstimate(w io.Writer, repository string, runs []pastRun, card acct.RateCard, downloads int) {
 	sym := "R"
 	if c := card.Currency.Value; c != "" && c != "ZAR" {
 		sym = c
@@ -172,19 +178,37 @@ func renderEstimate(w io.Writer, repository string, runs []pastRun, card acct.Ra
 	line("  GB", report.FormatAmount, func(r pastRun) float64 { return gb(r.results) }, resultsKnown)
 	line("Keeping the work dir, per month", money, func(r pastRun) float64 { return gb(r.work) * perMonth }, workKnown)
 	line("  GB", report.FormatAmount, func(r pastRun) float64 { return gb(r.work) }, workKnown)
-	if perGB, ok := card.Cost.DownloadPerGb(); ok {
-		line("Downloading the results once", money, func(r pastRun) float64 { return gb(r.results) * perGB }, resultsKnown)
+	site := card.Cost.NetworkSiteGb
+	if site.IsSet() {
+		line("Traffic inside the site, at least", money, func(r pastRun) float64 { return gb(r.work) * site.Value }, workKnown)
 	} else {
-		fmt.Fprintf(w, "%-34s  %11s\n", "Downloading the results once", "not set")
+		fmt.Fprintf(w, "%-34s  %11s\n", "Traffic inside the site", "not set")
+	}
+	times := "once"
+	if downloads != 1 {
+		times = fmt.Sprintf("%d times", downloads)
+	}
+	perGB, linkSet := card.Cost.DownloadPerGb()
+	if linkSet {
+		line("Downloading the results "+times, money, func(r pastRun) float64 { return gb(r.results) * perGB * float64(downloads) }, resultsKnown)
+	} else {
+		fmt.Fprintf(w, "%-34s  %11s\n", "Downloading the results "+times, "not set")
 	}
 	line("Time, start to end", duration, func(r pastRun) float64 { return float64(r.WalltimeSec) }, nil)
 
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "This is what earlier runs cost, whatever their input. Compare the number of")
 	fmt.Fprintln(w, "tasks: a run on more samples costs more. Bringing the input in is not included.")
-	if _, ok := card.Cost.DownloadPerGb(); !ok {
-		fmt.Fprintln(w, "To price downloads: abc config accounting set cost.network_link_gb=<rate> (0 is")
-		fmt.Fprintln(w, "allowed).")
+	fmt.Fprintln(w, "Traffic is worked out from file sizes, not measured. Inside the site it counts")
+	fmt.Fprintln(w, "what tasks stored, not what they fetched, so the real figure is higher.")
+	if !site.IsSet() || !linkSet {
+		fmt.Fprintln(w, "To price it, set a rate per GB (0 is allowed):")
+	}
+	if !site.IsSet() {
+		fmt.Fprintln(w, "  abc config accounting set cost.network_site_gb=<rate>")
+	}
+	if !linkSet {
+		fmt.Fprintln(w, "  abc config accounting set cost.network_link_gb=<rate>")
 	}
 	fmt.Fprintln(w, "Nothing was submitted.")
 }

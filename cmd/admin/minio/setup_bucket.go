@@ -1,6 +1,6 @@
 package minio
 
-// setup_bucket.go — `abc admin minio setup-bucket`
+// setup_bucket.go — `abc admin services minio setup-bucket`
 //
 // Configures a su-<group> bucket with platform-recommended defaults:
 //   1. Enable object versioning (mc version enable)
@@ -58,13 +58,13 @@ Why versioning matters:
 Examples:
 
   # Set up the mbhg-hostgen group bucket with defaults:
-  abc admin minio setup-bucket --group mbhg-hostgen
+  abc admin services minio setup-bucket --group mbhg-hostgen
 
   # Preview without making changes:
-  abc admin minio setup-bucket --group mbhg-hostgen --dry-run
+  abc admin services minio setup-bucket --group mbhg-hostgen --dry-run
 
   # Custom lifecycle retention:
-  abc admin minio setup-bucket --group mbhg-hostgen \
+  abc admin services minio setup-bucket --group mbhg-hostgen \
     --trash-days 14 --user-version-days 60 --shared-version-days 365`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if group == "" {

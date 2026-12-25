@@ -4,6 +4,23 @@ All notable changes to `abc-cluster-cli` are documented here. Format loosely fol
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions before v0.1.40 are
 not individually documented — see `git tag` for the full history.
 
+## Unreleased
+- `abc pipeline run --estimate` prices traffic from file sizes: what the tasks
+  sent to storage, and the results times `--downloads` (default 1). It is an
+  estimate; traffic is not measured, and what tasks fetch is not included.
+- `abc report --show-rate-card` lists the stored-file rate and the three network
+  rates, which it left out.
+- Hints, help texts and docs no longer name commands, flags or defaults that do
+  not exist. A test now checks them against the real commands. The secrets page
+  was rewritten, and the `pipeline run` defaults and data commands corrected.
+- `abc data sync` accepts `--delete`, `--dry-run` and `--yes`. Its help offered
+  the first two, but they were always refused. `--delete` lists what it will
+  remove and asks, and it refuses a source that is empty, is not a folder, or
+  overlaps the destination.
+- `abc data sync` accepts a storage folder as the source. This always failed.
+- `abc data sync --tool` is deprecated: `rclone` never worked, and s5cmd is always
+  used.
+
 ## v0.1.86 — 2026-12-25
 - `abc report storage [s3-uri]`: what the files in cluster storage cost each
   month, by kind (work dirs, results, cache), by user, and the largest folders.
@@ -49,6 +66,9 @@ not individually documented — see `git tag` for the full history.
   the old, shorter tag can still be stopped, inspected and resumed.
 - `abc pipeline stop` works for users with a dash in their name (`solar-civet`);
   it answered `could not read a run tag`.
+
+## v0.1.84 — 2026-11-09
+- `abc pipeline run`: `nf-nomad-s5cmd` defaults to 0.1.10 (was 0.1.7).
 
 ## v0.1.83 — 2026-11-06
 - `abc job run`: new `--secret=ENV=<name>` and `--secret-file=[<file>=]<name>`

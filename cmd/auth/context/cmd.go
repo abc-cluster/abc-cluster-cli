@@ -19,7 +19,7 @@ func NewCmd() *cobra.Command {
 orgs, workspaces, and regions.
 
 Contexts are stored in ~/.abc/config.yaml under contexts.<name>. A full context
-may list aliases: or singular alias: for extra names you can pass to abc context use.
+may list aliases: or singular alias: for extra names you can pass to abc auth context use.
 A top-level string entry (e.g. primary: aither) is still supported as a redirect.
 The active context controls which endpoint, token, cluster, org, workspace, and region the CLI uses.
 `,
@@ -38,7 +38,7 @@ func newListCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "list",
 		Short: "List saved contexts",
-		Long:  "List primary context names, alternate names (aliases), and endpoint. Use 'abc context show' for full fields.",
+		Long:  "List primary context names, alternate names (aliases), and endpoint. Use 'abc auth context show' for full fields.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c, err := cfg.Load()

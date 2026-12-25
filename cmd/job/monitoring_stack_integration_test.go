@@ -131,7 +131,7 @@ func requireABCCLIContextForObsStack(t *testing.T) (cfg *config.Config, ctx conf
 		t.Fatalf("abc config load failed: %v (set ABC_CLI_CONFIG_FILE or create ~/.abc/config.yaml)", err)
 	}
 	if strings.TrimSpace(cfg.ActiveContext) == "" {
-		t.Fatal("config has no active_context; run: abc context use <name>")
+		t.Fatal("config has no active_context; run: abc auth context use <name>")
 	}
 	ctx = cfg.ActiveCtx()
 	if !ctx.IsABCNodesCluster() {

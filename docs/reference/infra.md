@@ -15,7 +15,7 @@ separate **`abc-deployments`** project (Pulumi-driven): `pulumi up` against
 a stack configuration installs Nomad, MinIO, Tailscale, the observability
 stack, and the seedling-tended hygiene configuration. The CLI's
 seedling-tier role is **observational only** — `abc cluster status`,
-`abc cluster capabilities show`, `abc cluster doctor`, `abc auth context
+`abc cluster capabilities show`, `abc doctor`, `abc auth context
 list`, `abc data ls`, `abc pipeline list`.
 
 The scaffolding here is retained for a forward-looking capability: at the
@@ -43,9 +43,7 @@ Register a new compute node with the cluster:
 
 ```bash
 abc infra compute add \
-  --host <ip-or-hostname> \
-  --name <node-name> \
-  [--driver containerd|docker] \
+  --remote <ip-or-hostname> \
   [--datacenter dc1]
 ```
 

@@ -98,7 +98,7 @@ func runAccountingShow(cmd *cobra.Command, _ []string) error {
 func runAccountingSet(cmd *cobra.Command, args []string) error {
 	contextName := state.ActiveContextName()
 	if contextName == "" {
-		return fmt.Errorf("no active context set; run 'abc context use <name>' first")
+		return fmt.Errorf("no active context set; run 'abc auth context use <name>' first")
 	}
 	setKV := map[string]string{}
 	for _, raw := range args {

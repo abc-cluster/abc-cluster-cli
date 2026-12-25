@@ -25,8 +25,10 @@ abc pipeline run <pipeline> [flags]
 | `--params-file PATH` | *(none)* | YAML/JSON file with pipeline parameters |
 | `--param key=value` | *(none)* | Inline parameter override (repeatable; merged on top of `--params-file`) |
 | `--config PATH` | *(none)* | Extra `nextflow.config` to merge into the head job |
-| `--work-dir PATH` | `/work/nextflow-work` | Shared work directory — local path or `s3://` URI |
-| `--host-volume NAME` | `nextflow-work` | Nomad host volume for the work dir; use `-` to disable |
+| `--work-dir PATH` | `s3://<group>/<scope>/<user>/workdir/<run-tag>/` | Shared work directory — local path or `s3://` URI. Without a group bucket, `/work/nextflow-work` |
+| `--share` | `false` | Make the derived work dir and results readable by the group (same as `--visibility=group`) |
+| `--visibility SCOPE` | `user` | Who can read the derived work dir and results: `user` or `group` |
+| `--host-volume NAME` | `nextflow-work` | Nomad host volume for the work dir; use `-` to disable. Not used with an `s3://` work dir |
 | `--resume` | `false` | Append `-resume` to the `nextflow run` command |
 | `--session-id UUID` | *(none)* | Resume a specific Nextflow session (implies `--resume`) |
 
@@ -52,12 +54,17 @@ abc pipeline run <pipeline> [flags]
 | `--node HOSTNAME` | *(any)* | Pin head job to a specific Nomad node |
 | `--pin-workers` | `false` | Also pin every process to the same node as `--node` (single-host run). The `--node` host must belong to the effective `--worker-pool` (context default or override) — a pinned node outside that pool fails placement. |
 | `--worker-exclude-host HOSTNAME` | *(none)* | _(repeatable)_ Force every process off this hostname (use with `--node` for a true head≠worker distributed test) |
-| `--datacenter LIST` | `dc1` | Nomad datacenter(s) |
-| `--nf-version TAG` | `25.10.4` | Nextflow Docker image tag |
-| `--plugin id@version` | _(repeatable)_ | Pin a Nextflow plugin to a specific version. By default `nf-nomad` and `nf-nomad-s5cmd` resolve to the newest published release (bare `id "<name>"`); use this to pin one, e.g. `--plugin nf-nomad@0.4.0-edge8`. |
+| `--head-pool NAME` | *(context)* | Nomad node pool for the head job |
+| `--worker-pool NAME` | *(context)* | Nomad node pool for the tasks |
+| `--datacenter LIST` | *(context, else any)* | Nomad datacenter(s) |
+| `--nf-version TAG` | `26.04.3` | Nextflow Docker image tag |
+| `--plugin id@version` | _(repeatable)_ | Pin a Nextflow plugin to a specific version. By default `nf-nomad` 0.4.4 and `nf-nomad-s5cmd` 0.1.10 are used. |
 | `--cpu MHz` | `1000` | Head job CPU allocation |
-| `--memory MB` | `2048` | Head job memory allocation |
-| `--name NAME` | `nextflow-head` | Override Nomad job name |
+| `--memory MB` | `4096` | Head job memory allocation |
+| `--disk MB` | `4096` | Head job disk |
+| `--env KEY=VALUE` | *(none)* | Pass an environment variable to the head job (repeatable; a bare `KEY` reads yours) |
+| `--git-token TOKEN` | *(none)* | `GITHUB_TOKEN` for cloning a private pipeline |
+| `--name NAME` | *(the pipeline)* | Name used in the Nomad job name, after the run tag |
 
 ### Behaviour
 
@@ -65,10 +72,38 @@ abc pipeline run <pipeline> [flags]
 |---|---|---|
 | `--wait` | `false` | Block until the head job completes |
 | `--logs` | `false` | Stream head job logs after submit |
-| `--timeout DURATION` | `2h` | Max wait time when using `--wait` |
+| `--timeout DURATION` | `5m` | Max wait time when using `--wait` |
 | `--dry-run` | `false` | Print generated HCL without submitting |
-| `--estimate` | `false` | Show what up to five earlier runs of this pipeline cost, without submitting |
+| `--estimate` | `false` | Show what up to five earlier runs of this pipeline cost, without submitting. See [Estimating the cost](#estimating-the-cost) |
+| `--downloads N` | `1` | With `--estimate`: how many times the results will be downloaded |
 | `--dev-plugins` | `false` | Load the nf-abc-cluster-dev plugin bundle into the head container |
+
+Some of these flags are hidden from `--help`; `--help --advanced` lists them all.
+
+---
+
+## Estimating the cost
+
+```bash
+abc pipeline run nf-core/rnaseq --estimate                 # results downloaded once
+abc pipeline run nf-core/rnaseq --estimate --downloads 20  # by 20 people
+```
+
+Shows the lowest, middle and highest cost of up to five earlier runs of the pipeline in
+the active context, and submits nothing. Only completed runs with every task counted are
+used, and none that reused tasks through `--resume`. It does not scale with your input:
+compare the number of tasks.
+
+| Line | Worked out from |
+|---|---|
+| Compute | hours reserved by the head job and all tasks |
+| Keeping the results / the work dir | the files there now, per month. "not known" if they are gone. Results are found only in the standard folder beside the work dir |
+| Traffic inside the site, at least | the size of the work dir, which the tasks sent to storage. What they fetched is not known, so the real figure is higher |
+| Downloading the results | the size of the results, times `--downloads` |
+
+Traffic is not measured. It is priced with rates that have no built-in value and show as
+"not set" until you choose them; 0 is allowed. See
+[`abc report storage`](./abc-report.md#abc-report-storage--what-files-cost-to-keep).
 
 ---
 
@@ -310,8 +345,8 @@ Frequently used pipeline configurations can be saved and recalled by name. Wave 
 
 ```bash
 # Save a pipeline config with Wave enabled
-abc pipeline add rnaseq \
-  --repo nf-core/rnaseq \
+abc pipeline add nf-core/rnaseq \
+  --name rnaseq \
   --revision 3.14.0 \
   --profile test
 

@@ -31,7 +31,7 @@ EXAMPLES
 	cmd.Flags().String("description", "", "Human-readable description")
 	cmd.Flags().String("revision", "", "Default git revision")
 	cmd.Flags().String("profile", "", "Default Nextflow profile(s), comma-separated")
-	cmd.Flags().String("work-dir", "", "Default work directory (default: /work/nextflow-work)")
+	cmd.Flags().String("work-dir", "", "Default work directory (default: chosen for each run, in your group's bucket)")
 	cmd.Flags().String("config", "", "Default extra nextflow config file")
 	cmd.Flags().String("params-file", "", "Default pipeline parameters (YAML/JSON)")
 	cmd.Flags().String("nf-version", "", "Default Nextflow Docker image tag")

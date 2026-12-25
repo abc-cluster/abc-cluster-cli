@@ -45,18 +45,21 @@ func TestRenderEstimate(t *testing.T) {
 		{RunRow: estimateRow("p", "completed", 10, u)}, // its files could not be read
 		{RunRow: estimateRow("p", "completed", 12, u), work: 20e9, workKnown: true},
 	}
-	render := func(card acct.RateCard) string {
+	render := func(card acct.RateCard, downloads int) string {
 		var out bytes.Buffer
-		renderEstimate(&out, "p", runs, card)
+		renderEstimate(&out, "p", runs, card, downloads)
 		return regexp.MustCompile(` +`).ReplaceAllString(out.String(), " ")
 	}
-	out := render(acct.ZADefaults())
+	out := render(acct.ZADefaults(), 1)
 	for _, want := range []string{
 		"from 3 earlier runs",
 		"Compute R 10.00 R 12.00 R 30.00",
 		"Keeping the work dir, per month R 2.00 R 3.00 R 4.00", // a run without sizes is left out, not taken as 0
 		"Keeping the results, per month R 1.00 R 1.00 R 1.00",
+		"Traffic inside the site not set",
 		"Downloading the results once not set",
+		"set cost.network_site_gb=",
+		"set cost.network_link_gb=",
 		"Nothing was submitted.",
 	} {
 		if !strings.Contains(out, want) {
@@ -65,8 +68,17 @@ func TestRenderEstimate(t *testing.T) {
 	}
 	card := acct.ZADefaults()
 	card.Cost.NetworkLinkGb = acct.RateValue{Value: 0.85, Source: acct.SourceLocal}
-	if out := render(card); !strings.Contains(out, "results once R 8.50 R 8.50 R 8.50") || strings.Contains(out, "To price downloads") {
-		t.Errorf("with a link rate:\n%s", out)
+	card.Cost.NetworkSiteGb = acct.RateValue{Value: 0.05, Source: acct.SourceLocal}
+	if out := render(card, 1); !strings.Contains(out, "results once R 8.50 R 8.50 R 8.50") ||
+		!strings.Contains(out, "inside the site, at least R 1.00 R 1.50 R 2.00") || strings.Contains(out, "To price it") {
+		t.Errorf("with both rates:\n%s", out)
+	}
+	if out := render(card, 20); !strings.Contains(out, "results 20 times R 170.00 R 170.00 R 170.00") {
+		t.Errorf("20 downloads:\n%s", out)
+	}
+	card.Cost.NetworkSiteGb.Value = 0 // chosen, so it is a price and not a gap
+	if out := render(card, 0); !strings.Contains(out, "at least R 0.00 R 0.00 R 0.00") || !strings.Contains(out, "results 0 times R 0.00") {
+		t.Errorf("free traffic, no download:\n%s", out)
 	}
 }
 

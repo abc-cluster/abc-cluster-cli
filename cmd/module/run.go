@@ -71,7 +71,7 @@ subcommand locally or in CI; each abc module run still targets a single module.`
 	cmd.Flags().String("pipeline-gen-repo", "abc-cluster/nf-pipeline-gen", "GitHub repository for nf-pipeline-gen release assets (owner/repo)")
 	cmd.Flags().String("pipeline-gen-version", "latest", "nf-pipeline-gen release to use: latest or a specific tag")
 	cmd.Flags().String("pipeline-gen-url-base", "", "Direct URL base for the JAR (e.g. http://rustfs.aither/releases/nf-pipeline-gen). When set, prestart fetches <base>/<version>/pipeline-gen.jar and skips GitHub")
-	cmd.Flags().String("pipeline-gen-jar-url", "", "Complete JAR URL (overrides --pipeline-gen-url-base and GitHub). Auto-resolved from the active context's `abc admin tools push nf-pipeline-gen` artifact URL when unset.")
+	cmd.Flags().String("pipeline-gen-jar-url", "", "Complete JAR URL (overrides --pipeline-gen-url-base and GitHub). Auto-resolved from the active context's 'abc admin tools push nf-pipeline-gen' artifact URL when unset.")
 	cmd.Flags().String("github-token", utils.EnvOrDefault("GITHUB_TOKEN", "GH_TOKEN"), "GitHub token for release API/download access (or set GITHUB_TOKEN/GH_TOKEN)")
 
 	cmd.Flags().String("nf-version", "", "Nextflow Docker image tag for generate/run tasks (default: 26.04.3)")

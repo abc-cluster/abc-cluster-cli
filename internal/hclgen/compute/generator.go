@@ -299,7 +299,7 @@ func appendDefaultTaskDriverConfig(root *hclwrite.Body, cfg NodeConfig) {
 
 func ExternalTaskDriverNotes() string {
 	lines := []string{
-		"# Optional external task drivers (not auto-enabled by abc node add):",
+		"# Optional external task drivers (not auto-enabled by abc infra compute add):",
 		"# HashiCorp plugin drivers listed in Nomad task-driver docs:",
 	}
 	for _, name := range hashicorpTaskDriverPlugins {

@@ -172,6 +172,16 @@ type rateRow struct {
 	Updated  time.Time
 }
 
+// networkRateRow shows a network rate. These have no built-in value, and 0 is
+// a price somebody chose, so an unset one says so.
+func networkRateRow(key string, r acct.RateValue) rateRow {
+	if !r.IsSet() {
+		return rateRow{Key: key, Value: "not set"}
+	}
+	return rateRow{Key: key, Value: strconv.FormatFloat(r.Value, 'g', -1, 64),
+		Source: string(r.Source), Citation: r.Citation, Updated: r.UpdatedAt}
+}
+
 // writeProvenanceFooter emits one footer block enumerating every rate
 // card + grid intensity value used. Spec abc-report.md §D' (BINDING):
 // "Provenance footer enumerates every rate-card and grid-intensity
@@ -194,6 +204,12 @@ func writeProvenanceFooter(w io.Writer, card acct.RateCard) {
 		{Key: "cost.storage_scratch_gb_hour", Value: strconv.FormatFloat(card.Cost.StorageScratchGbHour.Value, 'g', -1, 64),
 			Source: string(card.Cost.StorageScratchGbHour.Source), Citation: card.Cost.StorageScratchGbHour.Citation,
 			Updated: card.Cost.StorageScratchGbHour.UpdatedAt},
+		{Key: "cost.storage_persistent_gb_month", Value: strconv.FormatFloat(card.Cost.StoragePersistentGbMonth.Value, 'g', -1, 64),
+			Source: string(card.Cost.StoragePersistentGbMonth.Source), Citation: card.Cost.StoragePersistentGbMonth.Citation,
+			Updated: card.Cost.StoragePersistentGbMonth.UpdatedAt},
+		networkRateRow("cost.network_site_gb", card.Cost.NetworkSiteGb),
+		networkRateRow("cost.network_link_gb", card.Cost.NetworkLinkGb),
+		networkRateRow("cost.network_cloud_out_gb", card.Cost.NetworkCloudOutGb),
 		{Key: "cost.postdoc_per_hour", Value: formatRate(card.Cost.PostdocPerHour.Value),
 			Source: string(card.Cost.PostdocPerHour.Source), Citation: card.Cost.PostdocPerHour.Citation,
 			Updated: card.Cost.PostdocPerHour.UpdatedAt},
@@ -225,6 +241,10 @@ func writeProvenanceFooter(w io.Writer, card acct.RateCard) {
 		}
 	}
 	for _, r := range rows {
+		if r.Value == "not set" {
+			fmt.Fprintf(w, "  %-*s  not set\n", maxKey, r.Key)
+			continue
+		}
 		src := r.Source
 		if src == "" {
 			src = string(acct.SourceBuiltIn)

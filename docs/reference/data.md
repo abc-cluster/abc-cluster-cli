@@ -25,7 +25,6 @@ The surface is organised in two layers:
 | Command | Direction | Tool | Notes |
 |---|---|---|---|
 | `abc data upload <file>` | local → MinIO | tus | resumable, tracked across CLI restarts; best on unreliable networks |
-| `abc data download <s3-uri>` | MinIO → local | aria2c + presigned URL | resumable; no raw S3 creds on the client |
 | `abc data push <file> <s3-uri>` | local → MinIO | s5cmd | fast, parallel; no tracking |
 | `abc data pull <s3-uri>` | MinIO → local | s5cmd | fast, checksum-verified |
 
@@ -78,16 +77,21 @@ The same capability is available inline on the transfer commands:
 
 | Command | Source | Mechanism |
 |---|---|---|
-| `abc data fetch <url\|accession>` | HTTP(S) URL, public S3, or accession (SRR, GSE, GCF_, …) | server-side Nomad job |
-| `abc data download <accession>` | scientific database by accession | redirects to `fetch` |
+| `abc data fetch <url>` | HTTP(S) URL or public S3 | server-side Nomad job |
+| `abc data download <accession>` | scientific database by accession (SRR, GSE, GCF_, …) | nf-core/fetchngs for sequence reads, NCBI `datasets` for assemblies |
 
 ```bash
 # Fetch a file from the internet into your MinIO bucket (runs on the cluster):
 abc data fetch https://example.com/data.tar.gz
 
-# Fetch a public sequence dataset by accession (auto-detects SRA → nf-core/fetchngs):
-abc data fetch SRR000001
+# A public sequence dataset by accession (auto-detects SRA → nf-core/fetchngs):
+abc data download SRR000001
 ```
+
+Files go to `downloads/<user>/` in your group's bucket. To put them elsewhere, for
+example because your storage policy allows only another folder, name it with
+`--destination s3://<bucket>/<folder>/`. A context that belongs to no group has no
+default and needs an address.
 
 ---
 
@@ -205,19 +209,17 @@ original location if it already exists.
 
 ## Plumbing (S3 / s5cmd surface)
 
-Thin wrappers; flags after the arguments pass through to the underlying tool.
-Canonical names are full English words; the familiar short forms are registered
+Thin wrappers. They accept only the flags shown by `--help`, not every flag of the
+underlying tool. Canonical names are full English words; the familiar short forms are registered
 aliases.
 
 | Canonical | Alias | Wraps | Purpose |
 |---|---|---|---|
 | `list` | `ls` | s5cmd ls | list objects or buckets |
-| `sync` | — | s5cmd sync | sync two prefixes or directories |
+| `sync` | — | s5cmd sync | copy what is new or changed; see [below](#sync) |
 | `cat` | — | s5cmd cat | stream an object to stdout |
 | `pipe` | — | s5cmd pipe | upload stdin to an object |
 | `disk-usage` | `du` | s5cmd du | storage usage for a prefix |
-| `make-bucket` | `mb` | s5cmd mb | create a bucket |
-| `remove-bucket` | `rb` | s5cmd rb | remove a bucket |
 | `stat` | — | head-object | object metadata |
 | `copy` | `cp` | rclone (Nomad job) | server-side copy |
 | `move` | `mv` | rclone (Nomad job) | server-side move |
@@ -226,18 +228,39 @@ aliases.
 abc data list s3://su-mbhg-hostgen/user/calm-dassie/
 abc data cat s3://su-mbhg-hostgen/user/calm-dassie/manifest.json | jq .
 samtools view -bS in.sam | abc data pipe s3://su-mbhg-hostgen/user/calm-dassie/out.bam
+abc data du                                          # your own area
 abc data du s3://su-mbhg-hostgen/user/calm-dassie/
-
-# Pass flags through to the underlying tool:
-abc data list s3://su-mbhg-hostgen/ --show-fullpath
 ```
+
+### sync
+
+Copies files that are missing in the destination or differ from it. End a folder with a
+slash. Files that exist only in the destination are kept, unless you pass `--delete`.
+
+```bash
+abc data sync ./results/ s3://su-mbhg-hostgen/user/calm-dassie/results/
+abc data sync s3://su-mbhg-hostgen/user/calm-dassie/ s3://su-mbhg-hostgen/backup/
+abc data sync ./results/ s3://su-mbhg-hostgen/user/calm-dassie/results/ --delete --dry-run
+```
+
+| Flag | Description |
+|---|---|
+| `--delete` | Remove files in the destination that are not in the source. Permanent; they do not go to the trash |
+| `--dry-run` | Show what would be copied and removed, without doing it |
+| `--yes` | With `--delete`: skip the confirmation |
+
+`--delete` first lists what it will remove and asks. It refuses, even with `--yes`:
+
+- a source with no files, for example a mistyped address: everything in the destination would go
+- a source that is a file or a pattern, or a local folder written without the slash
+- two storage folders that overlap
 
 ### Tool resolution
 
 Each plumbing command locates its tool in this order:
 
 1. `ABC_BIN_<TOOL>` environment variable (e.g. `ABC_BIN_S5CMD`)
-2. `~/.abc/binaries/<tool>` (managed by `abc operator tools fetch`)
+2. `~/.abc/binaries/<tool>` (managed by `abc admin tools fetch`)
 3. system `PATH`
 
 If the tool is missing, the command fails with an install hint. `mcli` is detected

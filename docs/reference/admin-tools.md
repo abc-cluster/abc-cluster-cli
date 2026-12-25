@@ -43,7 +43,7 @@ Download all tool binaries for all configured architectures into `~/.abc/assets/
 
 ```bash
 abc admin tools fetch                  # all tools, all arches
-abc admin tools fetch --tool s5cmd     # single tool
+abc admin tools fetch s5cmd            # single tool
 abc admin tools fetch --arch amd64     # single arch
 ```
 
@@ -55,7 +55,7 @@ Upload cached binaries, `tools.toml`, and Wave layer archives to cluster S3.
 
 ```bash
 abc admin tools push                   # push everything
-abc admin tools push --tool s5cmd      # push one tool
+abc admin tools push s5cmd             # push one tool
 abc admin tools push --dry-run         # preview without uploading
 ```
 
@@ -78,7 +78,7 @@ Show the local cache alongside remote state.
 
 ```bash
 abc admin tools list
-abc admin tools list --tool s5cmd
+abc admin tools list --local           # skip the remote check
 ```
 
 ### `abc admin tools status`

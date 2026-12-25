@@ -72,6 +72,8 @@ func TestRenderText_ShowRateCard(t *testing.T) {
 	out := buf.String()
 	for _, want := range []string{
 		"Rate card (effective):",
+		"cost.storage_persistent_gb_month",
+		"cost.network_link_gb                not set",
 		"cost.postdoc_per_hour",
 		"emissions.grid_factor_gco2_per_kwh",
 		"suggestive based on the reasonable default values",

@@ -26,11 +26,11 @@ successful completion. The registry lives in the local database and tracks
 filename, storage path, size, checksum, upload time, and the active context.
 
 Use 'abc localdb uploads path <filename>' to retrieve the storage path for use
-in pipeline --input parameters or job scripts:
+in pipeline parameters or job scripts:
 
   abc pipeline run nf-core/rnaseq \
-    --input "$(abc localdb uploads path samples.csv)" \
-    --genome GRCh38`,
+    --param input="$(abc localdb uploads path samples.csv)" \
+    --param genome=GRCh38`,
 	}
 	cmd.AddCommand(newUploadsListCmd())
 	cmd.AddCommand(newUploadsShowCmd())
@@ -77,7 +77,7 @@ func newUploadsPathCmd() *cobra.Command {
   abc localdb uploads path samples.csv
 
   abc pipeline run nf-core/rnaseq \
-    --input "$(abc localdb uploads path samples.csv)"`,
+    --param input="$(abc localdb uploads path samples.csv)"`,
 		Args: cobra.ExactArgs(1),
 		RunE: runUploadsPath,
 	}

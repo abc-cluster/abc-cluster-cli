@@ -62,7 +62,7 @@ Example:
 	cmd.Flags().String("pipeline-gen-repo", defaultPipelineGenRepo, "GitHub repo for nf-pipeline-gen release assets")
 	cmd.Flags().String("pipeline-gen-version", defaultPipelineGenVersion, "nf-pipeline-gen release tag (or 'latest')")
 	cmd.Flags().String("pipeline-gen-url-base", "", "Direct URL base for the JAR (mirror); skips GitHub when set")
-	cmd.Flags().String("pipeline-gen-jar-url", "", "Complete JAR URL (overrides --pipeline-gen-url-base and GitHub). Auto-resolved from the active context's `abc admin tools push nf-pipeline-gen` artifact URL when unset.")
+	cmd.Flags().String("pipeline-gen-jar-url", "", "Complete JAR URL (overrides --pipeline-gen-url-base and GitHub). Auto-resolved from the active context's 'abc admin tools push nf-pipeline-gen' artifact URL when unset.")
 	cmd.Flags().String("github-token", utils.EnvOrDefault("GITHUB_TOKEN", "GH_TOKEN"), "GitHub token for release download (or set GITHUB_TOKEN/GH_TOKEN)")
 	cmd.Flags().Duration("wait-timeout", defaultWaitTimeout, "Maximum time to wait for the emit job to complete")
 	cmd.Flags().Bool("dry-run", false, "Print generated HCL without submitting")

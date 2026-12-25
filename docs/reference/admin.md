@@ -141,11 +141,10 @@ abc admin services cli rustfs -- ls
 
 ## CLI setup
 
-Bootstrap upstream CLI binaries if not already installed:
+Download the upstream CLI binaries that are not already installed:
 
 ```bash
-abc admin services cli setup --all
-abc admin services cli setup --service nomad
+abc admin services cli setup
 ```
 
 Check which managed binaries are available:

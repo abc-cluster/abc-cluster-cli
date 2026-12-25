@@ -62,7 +62,7 @@ func printSetupScript(
 
 	// ── Header ────────────────────────────────────────────────────────────────
 	if goos == "windows" {
-		fmt.Fprintf(w, "# abc node add — generated setup script\n")
+		fmt.Fprintf(w, "# abc infra compute add — generated setup script\n")
 		fmt.Fprintf(w, "# Generated:  %s\n", time.Now().UTC().Format(time.RFC3339))
 		fmt.Fprintf(w, "# Target:     %s/%s\n", goos, goarch)
 		if cfg.NodeConfig.Datacenter != "" {
@@ -77,7 +77,7 @@ func printSetupScript(
 	}
 
 	fmt.Fprintf(w, "#!/usr/bin/env bash\n")
-	fmt.Fprintf(w, "# abc node add — generated setup script\n")
+	fmt.Fprintf(w, "# abc infra compute add — generated setup script\n")
 	fmt.Fprintf(w, "# Generated:  %s\n", time.Now().UTC().Format(time.RFC3339))
 	fmt.Fprintf(w, "# Target:     %s/%s\n", goos, goarch)
 	if cfg.NodeConfig.Datacenter != "" {
