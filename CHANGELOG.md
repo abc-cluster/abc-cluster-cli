@@ -13,8 +13,13 @@ not individually documented — see `git tag` for the full history.
 - Hints, help texts and docs no longer name commands, flags or defaults that do
   not exist. A test now checks them against the real commands. The secrets page
   was rewritten, and the `pipeline run` defaults and data commands corrected.
-- `abc data sync` help no longer offers `--delete` and `--dry-run`. They were
-  always refused.
+- `abc data sync` accepts `--delete`, `--dry-run` and `--yes`. Its help offered
+  the first two, but they were always refused. `--delete` lists what it will
+  remove and asks, and it refuses a source that is empty, is not a folder, or
+  overlaps the destination.
+- `abc data sync` accepts a storage folder as the source. This always failed.
+- `abc data sync --tool` is deprecated: `rclone` never worked, and s5cmd is always
+  used.
 
 ## v0.1.86 — 2026-12-25
 - `abc report storage [s3-uri]`: what the files in cluster storage cost each

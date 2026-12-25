@@ -204,7 +204,7 @@ func TestCheckCommand(t *testing.T) {
 		"context use lab":                           "abc context is not a command",
 		"admin minio setup-bucket --group g":        "abc admin minio is not a command",
 		"pipeline run nf-core/rnaseq --input a.csv": "abc pipeline run has no flag --input",
-		"data sync s3://a/ s3://b/ --delete":        "abc data sync has no flag --delete",
+		"data sync s3://a/ s3://b/ --size-only":     "abc data sync has no flag --size-only",
 	} {
 		if got := checkCommand(rest); got != want {
 			t.Errorf("checkCommand(%q) = %q, want %q", rest, got, want)

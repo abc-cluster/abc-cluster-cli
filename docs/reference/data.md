@@ -209,19 +209,17 @@ original location if it already exists.
 
 ## Plumbing (S3 / s5cmd surface)
 
-Thin wrappers; flags after the arguments pass through to the underlying tool.
-Canonical names are full English words; the familiar short forms are registered
+Thin wrappers. They accept only the flags shown by `--help`, not every flag of the
+underlying tool. Canonical names are full English words; the familiar short forms are registered
 aliases.
 
 | Canonical | Alias | Wraps | Purpose |
 |---|---|---|---|
 | `list` | `ls` | s5cmd ls | list objects or buckets |
-| `sync` | — | s5cmd sync | sync two prefixes or directories |
+| `sync` | — | s5cmd sync | copy what is new or changed; see [below](#sync) |
 | `cat` | — | s5cmd cat | stream an object to stdout |
 | `pipe` | — | s5cmd pipe | upload stdin to an object |
 | `disk-usage` | `du` | s5cmd du | storage usage for a prefix |
-| `make-bucket` | `mb` | s5cmd mb | create a bucket |
-| `remove-bucket` | `rb` | s5cmd rb | remove a bucket |
 | `stat` | — | head-object | object metadata |
 | `copy` | `cp` | rclone (Nomad job) | server-side copy |
 | `move` | `mv` | rclone (Nomad job) | server-side move |
@@ -233,6 +231,29 @@ samtools view -bS in.sam | abc data pipe s3://su-mbhg-hostgen/user/calm-dassie/o
 abc data du                                          # your own area
 abc data du s3://su-mbhg-hostgen/user/calm-dassie/
 ```
+
+### sync
+
+Copies files that are missing in the destination or differ from it. End a folder with a
+slash. Files that exist only in the destination are kept, unless you pass `--delete`.
+
+```bash
+abc data sync ./results/ s3://su-mbhg-hostgen/user/calm-dassie/results/
+abc data sync s3://su-mbhg-hostgen/user/calm-dassie/ s3://su-mbhg-hostgen/backup/
+abc data sync ./results/ s3://su-mbhg-hostgen/user/calm-dassie/results/ --delete --dry-run
+```
+
+| Flag | Description |
+|---|---|
+| `--delete` | Remove files in the destination that are not in the source. Permanent; they do not go to the trash |
+| `--dry-run` | Show what would be copied and removed, without doing it |
+| `--yes` | With `--delete`: skip the confirmation |
+
+`--delete` first lists what it will remove and asks. It refuses, even with `--yes`:
+
+- a source with no files, for example a mistyped address: everything in the destination would go
+- a source that is a file or a pattern, or a local folder written without the slash
+- two storage folders that overlap
 
 ### Tool resolution
 
