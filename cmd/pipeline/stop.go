@@ -18,8 +18,10 @@ import (
 //	<user>-<runid>-<taskhash>-<PROCESS>   one worker per task
 //
 // The run tag is that leading `<user>-<runid>`, which is what makes the whole
-// set addressable in one operation.
-var runTagPattern = regexp.MustCompile(`^([A-Za-z0-9]+-\d+)(?:-.*)?$`)
+// set addressable in one operation. <user> may itself contain dashes
+// (solar-civet). What follows the tag must have the head's or a worker's shape,
+// so that a script job with a timestamp in its name is not taken for a run.
+var runTagPattern = regexp.MustCompile(`^([A-Za-z0-9]+(?:-[A-Za-z0-9]+)*?-\d{10,})(?:-nf-head(?:-.*)?|-[0-9A-Za-z]{8}-.+)?$`)
 
 // runTagOf extracts the run tag from a head job id, a worker job id, or a bare
 // run tag. Returns "" when the argument does not carry one.

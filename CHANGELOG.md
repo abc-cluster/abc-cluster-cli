@@ -4,6 +4,15 @@ All notable changes to `abc-cluster-cli` are documented here. Format loosely fol
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions before v0.1.40 are
 not individually documented — see `git tag` for the full history.
 
+## Unreleased
+- `abc pipeline run`: two runs submitted by the same user in the same second no
+  longer get the same run tag. Nomad replaced the first job with the second, so
+  the first run was lost without an error, and the two shared a work dir. The
+  tag now ends in six more random digits (`abhi-1798197536482913`). Runs with
+  the old, shorter tag can still be stopped, inspected and resumed.
+- `abc pipeline stop` works for users with a dash in their name (`solar-civet`);
+  it answered `could not read a run tag`.
+
 ## v0.1.83 — 2026-11-06
 - `abc job run`: new `--secret=ENV=<name>` and `--secret-file=[<file>=]<name>`
   (flags and `#ABC` directives) read `abc secrets` into a batch job at alloc

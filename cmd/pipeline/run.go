@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math/big"
 	"os"
-	"strconv"
 	"strings"
 	"time"
 
@@ -1100,32 +1100,35 @@ func deterministicSessionUUID(workDir string) string {
 // newRunTag returns a fresh run tag — the shared prefix on the head Nomad
 // job-id and every child Nomad job-id (single-prefix correlation).
 //
-// Default form: `<sanitized-whoami>-<unix-seconds>` (e.g.
-// `abhi-admin-1730568000`). Using the submitter's whoami makes job
-// listings legible at a glance; the monotonic Unix-seconds suffix
-// guarantees distinct tags between successive submissions and gives ops a
-// trivially parseable timestamp (`date -d @1730568000`).
+// Default form: `<sanitized-whoami>-<unix-seconds><6 random digits>` (e.g.
+// `abhi-admin-1730568000482913`). Using the submitter's whoami makes job
+// listings legible at a glance, and the first ten digits are the submit time
+// (`date -d @1730568000`).
 //
-// When whoami is unavailable (no config, fresh install, etc.) the form
-// is `nf-<unix-seconds>` — `nf-` keeps the cluster marker visible.
+// When whoami is unavailable (no config, fresh install, etc.) the prefix is
+// `nf-`, which keeps the cluster marker visible.
 //
-// Collision risk: only when the same user submits twice within the same
-// wall-second. That surfaces as a Nomad "job already exists" submit error,
-// not data corruption — the user resubmits a moment later. For
-// finer-grained protection (sub-second submits via scripted dispatch),
-// the API caller can override RunTag explicitly.
+// The random digits keep two submissions in the same second apart. Nomad does
+// not refuse a job ID it already has: it replaces the running job, so with
+// seconds alone the first run was lost without an error. They are digits, and
+// not set off by a dash, because `<user>-<digits>` is how a run is recognised
+// in a job ID (runTagPattern): with a separate suffix, `pipeline stop` on one
+// run would also stop any other from the same second.
 //
-// Length budget: e.g. an 18-char whoami + `-` + 10-digit timestamp =
-// 29 chars; the head job-id (`<runtag>-nf-head-<slug>`) and child
-// job-id (`<runtag>-<8task>-<process>`) both stay well within Nomad's
-// 128-char job-id soft limit.
+// Length budget: at most 24 for whoami + `-` + 16 digits = 41 chars; the head
+// job-id (`<runtag>-nf-head-<slug>`) and child job-id
+// (`<runtag>-<8task>-<process>`) both stay well within Nomad's 128-char job-id
+// soft limit.
 func newRunTag() string {
-	ts := strconv.FormatInt(time.Now().Unix(), 10)
-	whoami := activeWhoamiTag()
-	if whoami != "" {
-		return whoami + "-" + ts
+	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	if err != nil {
+		n = big.NewInt(int64(time.Now().Nanosecond() / 1000))
 	}
-	return "nf-" + ts
+	id := fmt.Sprintf("%d%06d", time.Now().Unix(), n)
+	if whoami := activeWhoamiTag(); whoami != "" {
+		return whoami + "-" + id
+	}
+	return "nf-" + id
 }
 
 // activeWhoamiTag returns the active context's whoami, sanitized for use
