@@ -4,7 +4,7 @@ All notable changes to `abc-cluster-cli` are documented here. Format loosely fol
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions before v0.1.40 are
 not individually documented — see `git tag` for the full history.
 
-## Unreleased
+## v0.1.87 — 2026-12-25
 - `abc pipeline run --estimate` prices traffic from file sizes: what the tasks
   sent to storage, and the results times `--downloads` (default 1). It is an
   estimate; traffic is not measured, and what tasks fetch is not included.
